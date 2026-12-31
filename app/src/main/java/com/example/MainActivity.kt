@@ -40,6 +40,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -69,6 +71,12 @@ class MainActivity : ComponentActivity() {
                 AppThemeMode.PASTEL_LIGHT -> false
                 AppThemeMode.NIGHT_MOSS -> true
                 AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+
+            SideEffect {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !useDarkTheme
+                controller.isAppearanceLightNavigationBars = !useDarkTheme
             }
 
             BrisaMusicaTheme(darkTheme = useDarkTheme) {
@@ -223,11 +231,15 @@ private fun BrisaPlayerAppRoot(viewModel: MusicPlayerViewModel) {
                                 onCreatePlaylist = { name, desc, isOrange ->
                                     viewModel.createPlaylist(name, desc, isOrange)
                                 },
+                                onRenamePlaylist = { plId, name, desc ->
+                                    viewModel.renamePlaylist(plId, name, desc)
+                                },
                                 onToggleTrackInPlaylist = { plId, trackId ->
                                     viewModel.toggleTrackInPlaylist(plId, trackId)
                                 },
                                 onDeletePlaylist = { plId -> viewModel.deletePlaylist(plId) },
                                 onPlayTrack = { track -> viewModel.playTrack(track) },
+                                onRemoveTrack = { track -> viewModel.removeTrackFromLibrary(track) },
                                 bottomContentPadding = miniPlayerReserve
                             )
                         }
@@ -255,6 +267,7 @@ private fun BrisaPlayerAppRoot(viewModel: MusicPlayerViewModel) {
                                 onOpenEqualizer = { viewModel.navigateTo(PlayerDestination.EQUALIZER) },
                                 notificationsEnabled = notificationsEnabled,
                                 onRequestNotifications = openOrRequestNotifications,
+                                onOpenBatterySettings = { openBatterySettings(context) },
                                 bottomContentPadding = miniPlayerReserve
                             )
                         }
@@ -315,5 +328,23 @@ private fun openAppNotificationSettings(context: Context) {
     try {
         context.startActivity(intent)
     } catch (_: Exception) {
+    }
+}
+
+private fun openBatterySettings(context: Context) {
+    val primaryIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    val fallbackIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = android.net.Uri.fromParts("package", context.packageName, null)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        context.startActivity(primaryIntent)
+    } catch (_: Exception) {
+        try {
+            context.startActivity(fallbackIntent)
+        } catch (_: Exception) {
+        }
     }
 }

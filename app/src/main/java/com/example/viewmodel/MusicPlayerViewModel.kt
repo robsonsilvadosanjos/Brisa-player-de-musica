@@ -85,6 +85,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private var positionTickerJob: Job? = null
     private var sleepTimerJob: Job? = null
     private var eqSaveJob: Job? = null
+    private var albumArtJob: Job? = null
+    private var consecutiveErrors: Int = 0
+    private var lastSavedPosTick: Int = 0
+    private var pendingResumePositionMs: Long? = null
 
     private data class PlaybackInternalState(
         val queue: List<MusicTrack> = emptyList(),
@@ -105,6 +109,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private val engine: MusicPlayerEngine = MusicPlayerEngine(
         context = application,
         onPrepared = { preparedDuration, preparedPos, actuallyPlaying ->
+            consecutiveErrors = 0
             _playbackState.update {
                 it.copy(
                     durationMs = preparedDuration,
@@ -113,6 +118,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     isPausedByTransientFocus = !actuallyPlaying && it.isPausedByTransientFocus
                 )
             }
+            BrisaPlaybackService.updatePosition(preparedPos, actuallyPlaying)
             if (actuallyPlaying) {
                 startPositionTicker()
             } else {
@@ -123,13 +129,28 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             handleTrackCompleted()
         },
         onPlaybackError = { errorMsg ->
+            stopPositionTicker()
+            val pb = _playbackState.value
+            val queueSize = pb.queue.size
+            val canAutoSkip = queueSize > 1 && consecutiveErrors < (queueSize - 1).coerceAtMost(5)
+            consecutiveErrors++
             _playbackState.update {
                 it.copy(
                     isPlaying = false,
-                    statusMessage = errorMsg
+                    isPausedByTransientFocus = false,
+                    statusMessage = if (canAutoSkip) {
+                        "$errorMsg — pulando para a próxima"
+                    } else {
+                        errorMsg
+                    }
                 )
             }
-            stopPositionTicker()
+            if (canAutoSkip) {
+                viewModelScope.launch {
+                    delay(250L)
+                    skipNextInternal(resetErrorCount = false)
+                }
+            }
         }
     )
 
@@ -212,6 +233,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         PlaybackControlBridge.onPause = { pausePlayback() }
         PlaybackControlBridge.onNext = { skipNext() }
         PlaybackControlBridge.onPrevious = { skipPrevious() }
+        PlaybackControlBridge.onSeekTo = { pos -> seekTo(pos) }
         PlaybackControlBridge.onStop = { pausePlayback() }
 
         engine.setOnFocusLostListener { isTransient ->
@@ -221,6 +243,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     isPausedByTransientFocus = isTransient
                 )
             }
+            BrisaPlaybackService.updatePosition(engine.currentPositionMs(), false)
             stopPositionTicker()
         }
         engine.setOnFocusRegainedListener {
@@ -230,6 +253,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     isPausedByTransientFocus = false
                 )
             }
+            BrisaPlaybackService.updatePosition(engine.currentPositionMs(), true)
             startPositionTicker()
         }
         viewModelScope.launch {
@@ -254,7 +278,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         snap.track,
                         snap.isPlaying,
                         snap.albumArt,
-                        keepForeground = snap.keepForeground
+                        keepForeground = snap.keepForeground,
+                        positionMs = _playbackState.value.positionMs
                     )
                 }
         }
@@ -271,12 +296,16 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun pausePlayback() {
         engine.pause()
         stopPositionTicker()
+        val currentPos = engine.currentPositionMs()
         _playbackState.update {
             it.copy(
                 isPlaying = false,
-                isPausedByTransientFocus = false
+                isPausedByTransientFocus = false,
+                positionMs = if (currentPos > 0L) currentPos else it.positionMs
             )
         }
+        BrisaPlaybackService.updatePosition(_playbackState.value.positionMs, false)
+        persistLastPlaybackState()
     }
 
     fun refreshNotification() {
@@ -286,35 +315,51 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             pb.currentTrack,
             pb.isPlaying,
             pb.currentAlbumArt,
-            keepForeground = pb.isPausedByTransientFocus
+            keepForeground = pb.isPausedByTransientFocus,
+            positionMs = pb.positionMs
         )
     }
 
     private fun seedInitialLibraryIfNeeded() {
         viewModelScope.launch(Dispatchers.IO) {
-            if (trackDao.countTracks() == 0) {
+            val savedPrefs = preferences.playbackPrefsFlow.first()
+            val allTracks = if (trackDao.countTracks() == 0) {
                 val bundled = AudioFileScanner.getBundledTracks(getApplication())
                 trackDao.upsertAll(bundled.map { TrackEntity.fromDomain(it) })
-                _playbackState.update {
-                    it.copy(
-                        queue = bundled,
-                        currentTrack = bundled.firstOrNull(),
-                        durationMs = bundled.firstOrNull()?.durationMs ?: 0L
+                bundled
+            } else {
+                trackDao.observeAllTracks().first().map { it.toDomain() }
+            }
+
+            val restoredTrack = savedPrefs.lastTrackId
+                ?.let { id -> allTracks.firstOrNull { it.id == id } }
+                ?: allTracks.firstOrNull()
+            val restoredPos = if (restoredTrack != null && restoredTrack.id == savedPrefs.lastTrackId) {
+                savedPrefs.lastPositionMs.coerceIn(0L, restoredTrack.durationMs.coerceAtLeast(0L))
+            } else {
+                0L
+            }
+
+            _playbackState.update { state ->
+                if (state.currentTrack == null) {
+                    pendingResumePositionMs = restoredPos.takeIf { it > 0L }
+                    state.copy(
+                        queue = allTracks,
+                        currentTrack = restoredTrack,
+                        positionMs = restoredPos,
+                        durationMs = restoredTrack?.durationMs ?: 0L,
+                        isShuffleEnabled = savedPrefs.isShuffleEnabled,
+                        repeatMode = savedPrefs.repeatMode
+                    )
+                } else {
+                    state.copy(
+                        isShuffleEnabled = savedPrefs.isShuffleEnabled,
+                        repeatMode = savedPrefs.repeatMode
                     )
                 }
-            } else {
-                val existing = trackDao.observeAllTracks().first().map { it.toDomain() }
-                _playbackState.update { state ->
-                    if (state.currentTrack == null) {
-                        state.copy(
-                            queue = existing,
-                            currentTrack = existing.firstOrNull(),
-                            durationMs = existing.firstOrNull()?.durationMs ?: 0L
-                        )
-                    } else {
-                        state
-                    }
-                }
+            }
+            if (restoredTrack != null && _playbackState.value.currentTrack?.id == restoredTrack.id) {
+                loadAlbumArt(restoredTrack)
             }
 
             if (playlistDao.countPlaylists() == 0) {
@@ -341,24 +386,35 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         _destination.value = previous
     }
 
-    fun playTrack(track: MusicTrack, customQueue: List<MusicTrack>? = null) {
+    fun playTrack(
+        track: MusicTrack,
+        customQueue: List<MusicTrack>? = null,
+        initialPositionMs: Long = 0L,
+        resetErrorCount: Boolean = true
+    ) {
+        if (resetErrorCount) consecutiveErrors = 0
+        pendingResumePositionMs = null
         val pb = _playbackState.value
         val activeQueue = customQueue ?: pb.queue.ifEmpty { uiState.value.queue.ifEmpty { uiState.value.libraryTracks } }
+        val safeStartPos = initialPositionMs.coerceAtLeast(0L)
         _playbackState.update {
             it.copy(
                 queue = if (activeQueue.any { t -> t.id == track.id }) activeQueue else listOf(track) + activeQueue,
                 currentTrack = track,
-                positionMs = 0L,
+                currentAlbumArt = if (it.currentTrack?.id == track.id) it.currentAlbumArt else null,
+                positionMs = safeStartPos,
                 durationMs = track.durationMs,
                 isPlaying = true,
                 isPausedByTransientFocus = true
             )
         }
-        engine.playTrack(track, autoPlay = true)
+        engine.playTrack(track, autoPlay = true, initialPositionMs = safeStartPos)
         loadAlbumArt(track)
+        BrisaPlaybackService.updatePosition(safeStartPos, true)
 
         viewModelScope.launch(Dispatchers.IO) {
             trackDao.markPlayed(track.id, System.currentTimeMillis())
+            preferences.saveLastPlayback(track.id, safeStartPos)
         }
     }
 
@@ -368,6 +424,14 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
         if (pb.isPlaying) {
             pausePlayback()
+        } else if (engine.isAwaitingFocus()) {
+            engine.cancelPendingFocus()
+            _playbackState.update {
+                it.copy(
+                    isPlaying = false,
+                    isPausedByTransientFocus = false
+                )
+            }
         } else {
             if (pb.currentTrack?.id == activeTrack.id && engine.resume()) {
                 _playbackState.update {
@@ -376,16 +440,20 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         isPausedByTransientFocus = false
                     )
                 }
+                BrisaPlaybackService.updatePosition(engine.currentPositionMs(), true)
                 startPositionTicker()
-            } else if (engine.isAwaitingFocus()) {
-                _playbackState.update { it.copy(isPausedByTransientFocus = true) }
             } else {
-                playTrack(activeTrack)
+                val startPos = pendingResumePositionMs ?: pb.positionMs.takeIf { it > 0L && it < (pb.durationMs - 1500L) } ?: 0L
+                playTrack(activeTrack, initialPositionMs = startPos)
             }
         }
     }
 
     fun skipNext() {
+        skipNextInternal(resetErrorCount = true)
+    }
+
+    private fun skipNextInternal(resetErrorCount: Boolean) {
         val pb = _playbackState.value
         val queue = pb.queue.ifEmpty { uiState.value.queue }
         if (queue.isEmpty()) return
@@ -397,7 +465,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val nextIdx = if (currentIdx < 0) 0 else (currentIdx + 1) % queue.size
             queue[nextIdx]
         }
-        playTrack(nextTrack, queue)
+        playTrack(nextTrack, queue, resetErrorCount = resetErrorCount)
     }
 
     fun skipPrevious() {
@@ -417,12 +485,17 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun seekTo(positionMs: Long) {
         val duration = _playbackState.value.durationMs.takeIf { it > 0L } ?: uiState.value.durationMs
         val clamped = if (duration > 0L) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L)
+        pendingResumePositionMs = clamped
         engine.seekTo(clamped)
         _playbackState.update { it.copy(positionMs = clamped) }
+        BrisaPlaybackService.updatePosition(clamped, _playbackState.value.isPlaying)
+        persistLastPlaybackState()
     }
 
     fun toggleShuffle() {
-        _playbackState.update { it.copy(isShuffleEnabled = !it.isShuffleEnabled) }
+        val newValue = !_playbackState.value.isShuffleEnabled
+        _playbackState.update { it.copy(isShuffleEnabled = newValue) }
+        viewModelScope.launch { preferences.saveShuffleEnabled(newValue) }
     }
 
     fun cycleRepeatMode() {
@@ -432,6 +505,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             RepeatMode.OFF -> RepeatMode.ALL
         }
         _playbackState.update { it.copy(repeatMode = next) }
+        viewModelScope.launch { preferences.saveRepeatMode(next) }
     }
 
     private fun handleTrackCompleted() {
@@ -464,6 +538,21 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    private suspend fun mergeWithExistingMetadata(imported: List<MusicTrack>): List<MusicTrack> {
+        val existingById = trackDao.observeAllTracks().first().associateBy { it.id }
+        return imported.map { track ->
+            val existing = existingById[track.id]
+            if (existing != null) {
+                track.copy(
+                    isFavorite = existing.isFavorite,
+                    lastPlayedAt = maxOf(existing.lastPlayedAt, track.lastPlayedAt)
+                )
+            } else {
+                track
+            }
+        }
+    }
+
     fun importAudioFiles(uris: List<Uri>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
@@ -474,11 +563,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 sourceLabel = "Arquivos locais"
             )
             if (imported.isNotEmpty()) {
-                trackDao.upsertAll(imported.map { TrackEntity.fromDomain(it) })
-                val msg = if (imported.size == 1) {
+                val merged = mergeWithExistingMetadata(imported)
+                trackDao.upsertAll(merged.map { TrackEntity.fromDomain(it) })
+                val msg = if (merged.size == 1) {
                     "1 faixa adicionada à biblioteca"
                 } else {
-                    "${imported.size} faixas adicionadas à biblioteca"
+                    "${merged.size} faixas adicionadas à biblioteca"
                 }
                 _playbackState.update {
                     it.copy(
@@ -486,7 +576,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         statusMessage = msg
                     )
                 }
-                playTrack(imported.first(), imported + uiState.value.libraryTracks)
+                playTrack(merged.first(), (merged + _playbackState.value.queue).distinctBy { it.id })
             } else {
                 _playbackState.update {
                     it.copy(
@@ -504,11 +594,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             _playbackState.update { it.copy(isScanning = true) }
             val scanned = AudioFileScanner.scanFolderTree(getApplication(), treeUri)
             if (scanned.isNotEmpty()) {
-                trackDao.upsertAll(scanned.map { TrackEntity.fromDomain(it) })
-                val msg = if (scanned.size == 1) {
+                val merged = mergeWithExistingMetadata(scanned)
+                trackDao.upsertAll(merged.map { TrackEntity.fromDomain(it) })
+                val msg = if (merged.size == 1) {
                     "1 música importada da pasta"
                 } else {
-                    "${scanned.size} músicas importadas da pasta"
+                    "${merged.size} músicas importadas da pasta"
                 }
                 _playbackState.update {
                     it.copy(
@@ -516,7 +607,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         statusMessage = msg
                     )
                 }
-                playTrack(scanned.first(), scanned + uiState.value.libraryTracks)
+                playTrack(merged.first(), (merged + _playbackState.value.queue).distinctBy { it.id })
             } else {
                 _playbackState.update {
                     it.copy(
@@ -560,6 +651,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun removeTrackFromLibrary(track: MusicTrack) {
+        val wasCurrent = _playbackState.value.currentTrack?.id == track.id
+        val updatedQueue = _playbackState.value.queue.filterNot { it.id == track.id }
         viewModelScope.launch(Dispatchers.IO) {
             if (track.rawResId != null) {
                 trackDao.markPlayed(track.id, 0L)
@@ -569,6 +662,35 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 allPlaylists.filter { track.id in it.trackIds }.forEach { playlist ->
                     val updated = playlist.copy(trackIds = playlist.trackIds.filterNot { it == track.id })
                     playlistDao.upsert(PlaylistEntity.fromDomain(updated))
+                }
+                _playbackState.update {
+                    it.copy(
+                        queue = updatedQueue,
+                        statusMessage = "\"${track.title}\" removida da biblioteca"
+                    )
+                }
+                if (wasCurrent) {
+                    viewModelScope.launch(Dispatchers.Main) {
+                        val wasPlaying = _playbackState.value.isPlaying
+                        engine.pause()
+                        stopPositionTicker()
+                        val fallback = updatedQueue.firstOrNull()
+                        if (fallback != null && wasPlaying) {
+                            playTrack(fallback, updatedQueue)
+                        } else {
+                            _playbackState.update {
+                                it.copy(
+                                    currentTrack = fallback,
+                                    currentAlbumArt = null,
+                                    isPlaying = false,
+                                    isPausedByTransientFocus = false,
+                                    positionMs = 0L,
+                                    durationMs = fallback?.durationMs ?: 0L
+                                )
+                            }
+                            BrisaPlaybackService.updatePosition(0L, false)
+                        }
+                    }
                 }
             }
         }
@@ -597,6 +719,23 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         )
         viewModelScope.launch(Dispatchers.IO) {
             playlistDao.upsert(PlaylistEntity.fromDomain(newPlaylist))
+        }
+    }
+
+    fun renamePlaylist(playlistId: String, newName: String, newDescription: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        val playlist = uiState.value.playlists.firstOrNull { it.id == playlistId } ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            playlistDao.upsert(
+                PlaylistEntity.fromDomain(
+                    playlist.copy(
+                        name = trimmed,
+                        description = newDescription.trim().ifEmpty { playlist.description }
+                    )
+                )
+            )
+            _playbackState.update { it.copy(statusMessage = "Playlist atualizada") }
         }
     }
 
@@ -696,11 +835,14 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 _playbackState.update {
                     it.copy(
                         isPlaying = false,
+                        isPausedByTransientFocus = false,
                         sleepTimerRemainingSec = null,
                         sleepTimerSelectedMinutes = null,
                         statusMessage = "Temporizador encerrado — reprodução pausada"
                     )
                 }
+                BrisaPlaybackService.updatePosition(engine.currentPositionMs(), false)
+                persistLastPlaybackState()
             }
         }
     }
@@ -714,22 +856,43 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     private fun loadAlbumArt(track: MusicTrack) {
-        viewModelScope.launch {
+        albumArtJob?.cancel()
+        albumArtJob = viewModelScope.launch {
             val art = AudioFileScanner.extractAlbumArt(getApplication(), track)
-            _playbackState.update { it.copy(currentAlbumArt = art) }
+            if (_playbackState.value.currentTrack?.id == track.id) {
+                _playbackState.update { it.copy(currentAlbumArt = art) }
+            }
+        }
+    }
+
+    private fun persistLastPlaybackState() {
+        val pb = _playbackState.value
+        val trackId = pb.currentTrack?.id ?: return
+        val pos = pb.positionMs
+        viewModelScope.launch(Dispatchers.IO) {
+            preferences.saveLastPlayback(trackId, pos)
         }
     }
 
     private fun startPositionTicker() {
         positionTickerJob?.cancel()
+        lastSavedPosTick = 0
         positionTickerJob = viewModelScope.launch {
             while (isActive) {
                 if (engine.isPlaying()) {
+                    val pos = engine.currentPositionMs()
                     _playbackState.update {
                         it.copy(
-                            positionMs = engine.currentPositionMs(),
+                            positionMs = pos,
                             durationMs = engine.durationMs().takeIf { d -> d > 0L } ?: it.durationMs
                         )
+                    }
+                    lastSavedPosTick++
+                    if (lastSavedPosTick % 4 == 0) {
+                        BrisaPlaybackService.updatePosition(pos, true)
+                    }
+                    if (lastSavedPosTick % 12 == 0) {
+                        persistLastPlaybackState()
                     }
                 }
                 delay(250L)
@@ -743,15 +906,18 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     override fun onCleared() {
+        persistLastPlaybackState()
         super.onCleared()
         stopPositionTicker()
         sleepTimerJob?.cancel()
         eqSaveJob?.cancel()
+        albumArtJob?.cancel()
         PlaybackControlBridge.onTogglePlayPause = null
         PlaybackControlBridge.onPlay = null
         PlaybackControlBridge.onPause = null
         PlaybackControlBridge.onNext = null
         PlaybackControlBridge.onPrevious = null
+        PlaybackControlBridge.onSeekTo = null
         PlaybackControlBridge.onStop = null
         BrisaPlaybackService.stop(getApplication())
         engine.release()

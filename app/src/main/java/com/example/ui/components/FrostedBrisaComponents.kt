@@ -731,16 +731,20 @@ fun BrisaMiniPlayerBar(
     val accent = if (isOrange) brisa.orangeAccent else brisa.greenAccent
     val border = if (isOrange) brisa.orangePanelBorder else brisa.greenPanelBorder
 
-    val infiniteTransition = rememberInfiniteTransition(label = "miniDisc")
-    val discRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 8000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "discRotation"
-    )
+    val discRotation: Float = if (isPlaying) {
+        val infiniteTransition = rememberInfiniteTransition(label = "miniDisc")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 8000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "discRotation"
+        ).value
+    } else {
+        0f
+    }
 
     Surface(
         modifier = modifier

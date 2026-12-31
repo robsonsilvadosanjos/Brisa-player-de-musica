@@ -119,7 +119,7 @@ fun EqualizerScreen(
                             checked = equalizer.enabled,
                             onCheckedChange = onToggleEnabled,
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
+                                checkedThumbColor = if (brisa.isDark) Color(0xFF182904) else Color.White,
                                 checkedTrackColor = brisa.greenAccent
                             ),
                             modifier = Modifier

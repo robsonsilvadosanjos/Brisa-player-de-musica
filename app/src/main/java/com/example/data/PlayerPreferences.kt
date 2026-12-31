@@ -5,10 +5,12 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppThemeMode
 import com.example.model.EqualizerState
+import com.example.model.RepeatMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -26,7 +28,18 @@ class PlayerPreferences(private val context: Context) {
         val EQ_BAND_4 = floatPreferencesKey("eq_band_4")
         val BASS_BOOST = intPreferencesKey("bass_boost")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val SHUFFLE_ENABLED = booleanPreferencesKey("shuffle_enabled")
+        val REPEAT_MODE = stringPreferencesKey("repeat_mode")
+        val LAST_TRACK_ID = stringPreferencesKey("last_track_id")
+        val LAST_POSITION_MS = longPreferencesKey("last_position_ms")
     }
+
+    data class SavedPlaybackPrefs(
+        val isShuffleEnabled: Boolean = false,
+        val repeatMode: RepeatMode = RepeatMode.ALL,
+        val lastTrackId: String? = null,
+        val lastPositionMs: Long = 0L
+    )
 
     val equalizerFlow: Flow<EqualizerState> = context.dataStore.data.map { prefs ->
         EqualizerState(
@@ -48,6 +61,16 @@ class PlayerPreferences(private val context: Context) {
         AppThemeMode.entries.firstOrNull { it.name == raw } ?: AppThemeMode.PASTEL_LIGHT
     }
 
+    val playbackPrefsFlow: Flow<SavedPlaybackPrefs> = context.dataStore.data.map { prefs ->
+        val rawRepeat = prefs[Keys.REPEAT_MODE] ?: RepeatMode.ALL.name
+        SavedPlaybackPrefs(
+            isShuffleEnabled = prefs[Keys.SHUFFLE_ENABLED] ?: false,
+            repeatMode = RepeatMode.entries.firstOrNull { it.name == rawRepeat } ?: RepeatMode.ALL,
+            lastTrackId = prefs[Keys.LAST_TRACK_ID],
+            lastPositionMs = (prefs[Keys.LAST_POSITION_MS] ?: 0L).coerceAtLeast(0L)
+        )
+    }
+
     suspend fun saveEqualizer(state: EqualizerState) {
         context.dataStore.edit { prefs ->
             prefs[Keys.EQ_ENABLED] = state.enabled
@@ -67,6 +90,30 @@ class PlayerPreferences(private val context: Context) {
     suspend fun saveThemeMode(mode: AppThemeMode) {
         context.dataStore.edit { prefs ->
             prefs[Keys.THEME_MODE] = mode.name
+        }
+    }
+
+    suspend fun saveShuffleEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SHUFFLE_ENABLED] = enabled
+        }
+    }
+
+    suspend fun saveRepeatMode(mode: RepeatMode) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.REPEAT_MODE] = mode.name
+        }
+    }
+
+    suspend fun saveLastPlayback(trackId: String?, positionMs: Long) {
+        context.dataStore.edit { prefs ->
+            if (trackId != null) {
+                prefs[Keys.LAST_TRACK_ID] = trackId
+                prefs[Keys.LAST_POSITION_MS] = positionMs.coerceAtLeast(0L)
+            } else {
+                prefs.remove(Keys.LAST_TRACK_ID)
+                prefs[Keys.LAST_POSITION_MS] = 0L
+            }
         }
     }
 }

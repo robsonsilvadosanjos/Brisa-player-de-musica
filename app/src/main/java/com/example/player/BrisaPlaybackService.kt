@@ -5,11 +5,14 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -34,6 +37,9 @@ object PlaybackControlBridge {
     var keepForeground: Boolean = false
 
     @Volatile
+    var positionMs: Long = 0L
+
+    @Volatile
     var onPlay: (() -> Unit)? = null
 
     @Volatile
@@ -49,6 +55,9 @@ object PlaybackControlBridge {
     var onPrevious: (() -> Unit)? = null
 
     @Volatile
+    var onSeekTo: ((Long) -> Unit)? = null
+
+    @Volatile
     var onStop: (() -> Unit)? = null
 }
 
@@ -56,10 +65,24 @@ class BrisaPlaybackService : Service() {
 
     private var mediaSession: MediaSession? = null
     private var isInForeground: Boolean = false
+    private var noisyReceiverRegistered: Boolean = false
+
+    private val becomingNoisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                if (PlaybackControlBridge.isPlaying) {
+                    PlaybackControlBridge.onPause?.invoke()
+                }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
+        isServiceRunning = true
         ensureNotificationChannel(this)
+        registerNoisyReceiver()
         mediaSession = MediaSession(this, "BrisaMusicaSession").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() {
@@ -78,6 +101,10 @@ class BrisaPlaybackService : Service() {
                     PlaybackControlBridge.onPrevious?.invoke()
                 }
 
+                override fun onSeekTo(pos: Long) {
+                    PlaybackControlBridge.onSeekTo?.invoke(pos.coerceAtLeast(0L))
+                }
+
                 override fun onStop() {
                     PlaybackControlBridge.onStop?.invoke()
                     stopPlaybackNotification()
@@ -85,6 +112,30 @@ class BrisaPlaybackService : Service() {
             })
             isActive = true
         }
+    }
+
+    private fun registerNoisyReceiver() {
+        if (noisyReceiverRegistered) return
+        try {
+            val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+            ContextCompat.registerReceiver(
+                this,
+                becomingNoisyReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            noisyReceiverRegistered = true
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun unregisterNoisyReceiver() {
+        if (!noisyReceiverRegistered) return
+        try {
+            unregisterReceiver(becomingNoisyReceiver)
+        } catch (_: Exception) {
+        }
+        noisyReceiverRegistered = false
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -105,6 +156,8 @@ class BrisaPlaybackService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        unregisterNoisyReceiver()
+        if (activeInstance === this) activeInstance = null
         isInForeground = false
         isServiceRunning = false
         mediaSession?.isActive = false
@@ -199,13 +252,36 @@ class BrisaPlaybackService : Service() {
             PlaybackState.ACTION_PLAY_PAUSE or
             PlaybackState.ACTION_SKIP_TO_NEXT or
             PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+            PlaybackState.ACTION_SEEK_TO or
             PlaybackState.ACTION_STOP
 
         val state = if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(actions)
-                .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, if (playing) 1f else 0f)
+                .setState(
+                    state,
+                    PlaybackControlBridge.positionMs.coerceAtLeast(0L),
+                    if (playing) 1f else 0f
+                )
+                .build()
+        )
+    }
+
+    private fun refreshPlaybackPositionOnly(positionMs: Long, playing: Boolean) {
+        val session = mediaSession ?: return
+        val actions = PlaybackState.ACTION_PLAY or
+            PlaybackState.ACTION_PAUSE or
+            PlaybackState.ACTION_PLAY_PAUSE or
+            PlaybackState.ACTION_SKIP_TO_NEXT or
+            PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+            PlaybackState.ACTION_SEEK_TO or
+            PlaybackState.ACTION_STOP
+        val state = if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+        session.setPlaybackState(
+            PlaybackState.Builder()
+                .setActions(actions)
+                .setState(state, positionMs.coerceAtLeast(0L), if (playing) 1f else 0f)
                 .build()
         )
     }
@@ -310,6 +386,9 @@ class BrisaPlaybackService : Service() {
         @Volatile
         private var isServiceRunning: Boolean = false
 
+        @Volatile
+        private var activeInstance: BrisaPlaybackService? = null
+
         fun ensureNotificationChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -333,12 +412,14 @@ class BrisaPlaybackService : Service() {
             track: MusicTrack?,
             isPlaying: Boolean,
             albumArt: Bitmap?,
-            keepForeground: Boolean = false
+            keepForeground: Boolean = false,
+            positionMs: Long = PlaybackControlBridge.positionMs
         ) {
             PlaybackControlBridge.currentTrack = track
             PlaybackControlBridge.isPlaying = isPlaying
             PlaybackControlBridge.keepForeground = keepForeground
             PlaybackControlBridge.currentAlbumArt = albumArt
+            PlaybackControlBridge.positionMs = positionMs.coerceAtLeast(0L)
 
             if (track == null) {
                 stop(context)
@@ -362,6 +443,11 @@ class BrisaPlaybackService : Service() {
                 } catch (_: Exception) {
                 }
             }
+        }
+
+        fun updatePosition(positionMs: Long, isPlaying: Boolean) {
+            PlaybackControlBridge.positionMs = positionMs.coerceAtLeast(0L)
+            activeInstance?.refreshPlaybackPositionOnly(positionMs, isPlaying)
         }
 
         fun stop(context: Context) {

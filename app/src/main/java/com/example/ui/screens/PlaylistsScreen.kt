@@ -22,12 +22,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -58,6 +61,12 @@ import com.example.ui.components.BrisaTrackRowCard
 import com.example.ui.theme.LocalBrisaColors
 import com.example.viewmodel.BrisaPlayerUiState
 
+private enum class TrackSortOrder(val label: String) {
+    RECENT("Recentes"),
+    TITLE("A–Z"),
+    DURATION("Duração")
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistsScreen(
@@ -65,9 +74,11 @@ fun PlaylistsScreen(
     onBack: () -> Unit,
     onPlayPlaylist: (Playlist) -> Unit,
     onCreatePlaylist: (String, String, Boolean) -> Unit,
+    onRenamePlaylist: (String, String, String) -> Unit = { _, _, _ -> },
     onToggleTrackInPlaylist: (String, String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
+    onRemoveTrack: (MusicTrack) -> Unit = {},
     bottomContentPadding: Dp,
     modifier: Modifier = Modifier
 ) {
@@ -76,6 +87,32 @@ fun PlaylistsScreen(
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var editingPlaylistId by remember { mutableStateOf<String?>(null) }
+    var playlistToDelete by remember { mutableStateOf<Playlist?>(null) }
+    var playlistToRename by remember { mutableStateOf<Playlist?>(null) }
+    var trackToRemove by remember { mutableStateOf<MusicTrack?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var sortOrder by remember { mutableStateOf(TrackSortOrder.RECENT) }
+
+    val libraryIds = remember(uiState.libraryTracks) {
+        uiState.libraryTracks.map { it.id }.toSet()
+    }
+    val filteredTracks = remember(uiState.libraryTracks, searchQuery, sortOrder) {
+        val q = searchQuery.trim().lowercase()
+        val matched = if (q.isEmpty()) {
+            uiState.libraryTracks
+        } else {
+            uiState.libraryTracks.filter {
+                it.title.lowercase().contains(q) ||
+                    it.artist.lowercase().contains(q) ||
+                    it.album.lowercase().contains(q)
+            }
+        }
+        when (sortOrder) {
+            TrackSortOrder.RECENT -> matched
+            TrackSortOrder.TITLE -> matched.sortedBy { it.title.lowercase() }
+            TrackSortOrder.DURATION -> matched.sortedByDescending { it.durationMs }
+        }
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -171,7 +208,7 @@ fun PlaylistsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.QueueMusic,
+                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
                             contentDescription = null,
                             tint = accent,
                             modifier = Modifier.size(34.dp)
@@ -185,9 +222,6 @@ fun PlaylistsScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            val libraryIds = remember(uiState.libraryTracks) {
-                                uiState.libraryTracks.map { it.id }.toSet()
-                            }
                             val trackCount = playlist.trackIds.count { it in libraryIds }
                             val countText = if (trackCount == 1) "1 faixa" else "$trackCount faixas"
                             Text(
@@ -207,7 +241,7 @@ fun PlaylistsScreen(
                             )
                         }
                         if (playlist.id != "pl_favoritas") {
-                            IconButton(onClick = { onDeletePlaylist(playlist.id) }) {
+                            IconButton(onClick = { playlistToDelete = playlist }) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
                                     contentDescription = "Excluir playlist",
@@ -223,22 +257,108 @@ fun PlaylistsScreen(
             item {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Todas as músicas (${uiState.libraryTracks.size})",
+                    text = "Todas as músicas (${filteredTracks.size})",
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
                     color = brisa.inkPrimary
                 )
             }
 
-            items(
-                items = uiState.libraryTracks,
-                key = { "lib_${it.id}" }
-            ) { track ->
-                BrisaTrackRowCard(
-                    track = track,
-                    isActive = track.id == uiState.currentTrack?.id,
-                    isPlaying = uiState.isPlaying,
-                    onPlayClick = { onPlayTrack(track) }
-                )
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Buscar por música, artista ou álbum") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = brisa.greenAccent
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Limpar busca",
+                                        tint = brisa.inkSecondary
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("library_search_input")
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TrackSortOrder.entries.forEach { order ->
+                            val selected = sortOrder == order
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) brisa.greenPanelFill else brisa.frostedFill,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) brisa.greenPanelBorder else brisa.frostedBorder
+                                ),
+                                onClick = { sortOrder = order },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("sort_chip_${order.name}")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = order.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (selected) brisa.greenAccent else brisa.inkSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (filteredTracks.isEmpty()) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = brisa.frostedFill,
+                        border = BorderStroke(1.dp, brisa.frostedBorder)
+                    ) {
+                        Text(
+                            text = "Nenhuma música encontrada para \"${searchQuery.trim()}\".",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = brisa.inkSecondary,
+                            modifier = Modifier.padding(18.dp)
+                        )
+                    }
+                }
+            } else {
+                items(
+                    items = filteredTracks,
+                    key = { "lib_${it.id}" }
+                ) { track ->
+                    BrisaTrackRowCard(
+                        track = track,
+                        isActive = track.id == uiState.currentTrack?.id,
+                        isPlaying = uiState.isPlaying,
+                        onPlayClick = { onPlayTrack(track) },
+                        onRemoveClick = if (track.rawResId == null) {
+                            { trackToRemove = track }
+                        } else {
+                            null
+                        }
+                    )
+                }
             }
         }
     }
@@ -330,11 +450,29 @@ fun PlaylistsScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 8.dp)
             ) {
-                Text(
-                    text = "Gerenciar: ${editingPlaylist.name}",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = brisa.inkPrimary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Gerenciar: ${editingPlaylist.name}",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = brisa.inkPrimary,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (editingPlaylist.id != "pl_favoritas") {
+                        IconButton(onClick = { playlistToRename = editingPlaylist }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Renomear playlist",
+                                tint = brisa.greenAccent
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = "Toque nas músicas para incluir ou remover da playlist",
                     style = MaterialTheme.typography.bodyMedium,
@@ -388,5 +526,110 @@ fun PlaylistsScreen(
                 Spacer(modifier = Modifier.height(22.dp))
             }
         }
+    }
+
+    val targetDeletePlaylist = playlistToDelete
+    if (targetDeletePlaylist != null) {
+        AlertDialog(
+            onDismissRequest = { playlistToDelete = null },
+            containerColor = brisa.frostedFill,
+            title = { Text("Excluir playlist?", color = brisa.inkPrimary) },
+            text = {
+                Text(
+                    text = "A playlist \"${targetDeletePlaylist.name}\" será removida. Suas músicas continuam na biblioteca.",
+                    color = brisa.inkSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeletePlaylist(targetDeletePlaylist.id)
+                        playlistToDelete = null
+                    }
+                ) {
+                    Text("Excluir", color = brisa.orangeAccent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { playlistToDelete = null }) {
+                    Text("Cancelar", color = brisa.inkSecondary)
+                }
+            }
+        )
+    }
+
+    val targetRenamePlaylist = playlistToRename
+    if (targetRenamePlaylist != null) {
+        var newName by remember(targetRenamePlaylist.id) { mutableStateOf(targetRenamePlaylist.name) }
+        var newDesc by remember(targetRenamePlaylist.id) { mutableStateOf(targetRenamePlaylist.description) }
+        AlertDialog(
+            onDismissRequest = { playlistToRename = null },
+            containerColor = brisa.frostedFill,
+            title = { Text("Editar playlist", color = brisa.inkPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        label = { Text("Nome da playlist") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = newDesc,
+                        onValueChange = { newDesc = it },
+                        label = { Text("Descrição") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newName.isNotBlank(),
+                    onClick = {
+                        onRenamePlaylist(targetRenamePlaylist.id, newName, newDesc)
+                        playlistToRename = null
+                    }
+                ) {
+                    Text("Salvar", color = if (newName.isNotBlank()) brisa.greenAccent else brisa.inkSecondary)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { playlistToRename = null }) {
+                    Text("Cancelar", color = brisa.inkSecondary)
+                }
+            }
+        )
+    }
+
+    val targetRemoveTrack = trackToRemove
+    if (targetRemoveTrack != null) {
+        AlertDialog(
+            onDismissRequest = { trackToRemove = null },
+            containerColor = brisa.frostedFill,
+            title = { Text("Remover da biblioteca?", color = brisa.inkPrimary) },
+            text = {
+                Text(
+                    text = "\"${targetRemoveTrack.title}\" será removida do app e das playlists (o arquivo original no celular não é apagado).",
+                    color = brisa.inkSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRemoveTrack(targetRemoveTrack)
+                        trackToRemove = null
+                    }
+                ) {
+                    Text("Remover", color = brisa.orangeAccent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { trackToRemove = null }) {
+                    Text("Cancelar", color = brisa.inkSecondary)
+                }
+            }
+        )
     }
 }

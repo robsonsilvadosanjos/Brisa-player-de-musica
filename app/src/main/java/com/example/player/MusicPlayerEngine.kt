@@ -76,7 +76,6 @@ class MusicPlayerEngine(
                         }
                     } else if (!isPrepared) {
                         playWhenPrepared = true
-                        onFocusRegainedPlay?.invoke()
                     }
                 }
             }
@@ -91,11 +90,11 @@ class MusicPlayerEngine(
         onFocusRegainedPlay = listener
     }
 
-    fun playTrack(track: MusicTrack, autoPlay: Boolean = true) {
+    fun playTrack(track: MusicTrack, autoPlay: Boolean = true, initialPositionMs: Long = 0L) {
         releasePlayerOnly()
         isPrepared = false
         playWhenPrepared = autoPlay
-        pendingSeekMs = null
+        pendingSeekMs = initialPositionMs.takeIf { it > 0L }
         completionFiredForCurrent = false
         resumeOnFocusGain = false
         playbackDelayedByFocus = false
@@ -242,6 +241,12 @@ class MusicPlayerEngine(
     }
 
     fun isAwaitingFocus(): Boolean = playbackDelayedByFocus || resumeOnFocusGain
+
+    fun cancelPendingFocus() {
+        resumeOnFocusGain = false
+        playbackDelayedByFocus = false
+        playWhenPrepared = false
+    }
 
     fun currentPositionMs(): Long {
         if (!isPrepared) return pendingSeekMs ?: 0L

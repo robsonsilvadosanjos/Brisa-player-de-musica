@@ -111,25 +111,38 @@ fun BrisaHeroPlayerCard(
     }
     val displayPosMs = if (isScrubbing) (scrubFraction * safeDuration).toLong() else positionMs
 
-    val infiniteTransition = rememberInfiniteTransition(label = "heroVinyl")
-    val vinylAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14000, easing = LinearEasing),
-            repeatMode = AnimRepeatMode.Restart
-        ),
-        label = "vinylAngle"
-    )
-    val wavePhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (Math.PI * 2).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = LinearEasing),
-            repeatMode = AnimRepeatMode.Restart
-        ),
-        label = "wavePhase"
-    )
+    val primaryOnAccent = if (brisa.isDark) {
+        if (isOrange) Color(0xFF331800) else Color(0xFF182904)
+    } else {
+        Color.White
+    }
+
+    val vinylAngle: Float
+    val wavePhase: Float
+    if (isPlaying) {
+        val infiniteTransition = rememberInfiniteTransition(label = "heroVinyl")
+        vinylAngle = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 14000, easing = LinearEasing),
+                repeatMode = AnimRepeatMode.Restart
+            ),
+            label = "vinylAngle"
+        ).value
+        wavePhase = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (Math.PI * 2).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = LinearEasing),
+                repeatMode = AnimRepeatMode.Restart
+            ),
+            label = "wavePhase"
+        ).value
+    } else {
+        vinylAngle = 0f
+        wavePhase = 0f
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -209,7 +222,7 @@ fun BrisaHeroPlayerCard(
                             Icon(
                                 imageVector = Icons.Rounded.MusicNote,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = primaryOnAccent,
                                 modifier = Modifier.size(31.dp)
                             )
                         }
@@ -398,7 +411,7 @@ fun BrisaHeroPlayerCard(
                                 Icons.Rounded.PlayArrow
                             },
                             contentDescription = stringResource(R.string.cd_play_pause),
-                            tint = Color.White,
+                            tint = primaryOnAccent,
                             modifier = Modifier.size(36.dp)
                         )
                     }

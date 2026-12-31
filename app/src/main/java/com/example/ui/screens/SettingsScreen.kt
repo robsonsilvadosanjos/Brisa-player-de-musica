@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -69,6 +70,7 @@ fun SettingsScreen(
     onOpenEqualizer: () -> Unit,
     notificationsEnabled: Boolean,
     onRequestNotifications: () -> Unit,
+    onOpenBatterySettings: () -> Unit = {},
     bottomContentPadding: Dp,
     modifier: Modifier = Modifier
 ) {
@@ -264,7 +266,7 @@ fun SettingsScreen(
                                 checked = uiState.isShuffleEnabled,
                                 onCheckedChange = { onToggleShuffle() },
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
+                                    checkedThumbColor = if (brisa.isDark) Color(0xFF331800) else Color.White,
                                     checkedTrackColor = brisa.orangeAccent
                                 )
                             )
@@ -393,6 +395,46 @@ fun SettingsScreen(
                                     ),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (notificationsEnabled) brisa.greenAccent else brisa.orangeAccent
+                                )
+                            }
+                        }
+
+                        // Background Battery Settings Shortcut Row
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = brisa.frostedFill,
+                            border = BorderStroke(1.dp, brisa.orangePanelBorder),
+                            onClick = onOpenBatterySettings,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("settings_battery_button")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.BatterySaver,
+                                        contentDescription = null,
+                                        tint = brisa.orangeAccent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = stringResource(R.string.settings_battery_title),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = brisa.inkPrimary
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.settings_battery_action),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = brisa.orangeAccent
                                 )
                             }
                         }

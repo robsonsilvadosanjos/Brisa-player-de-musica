@@ -28,5 +28,7 @@
     <string name="settings_notifications_disabled">Desativadas</string>
     <string name="settings_notifications_button_allow">Permitir</string>
     <string name="settings_notifications_button_manage">Gerenciar</string>
+    <string name="settings_battery_title">Uso de bateria em 2º plano</string>
+    <string name="settings_battery_action">Ajustar</string>
 </resources>
 
