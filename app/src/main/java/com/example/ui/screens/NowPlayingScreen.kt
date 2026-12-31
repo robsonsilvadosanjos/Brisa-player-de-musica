@@ -1,0 +1,232 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.model.MusicTrack
+import com.example.ui.components.BrisaHeroPlayerCard
+import com.example.ui.components.BrisaTrackRowCard
+import com.example.ui.theme.LocalBrisaColors
+import com.example.viewmodel.BrisaPlayerUiState
+
+@Composable
+fun NowPlayingScreen(
+    uiState: BrisaPlayerUiState,
+    onBack: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSeekTo: (Long) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onToggleFavorite: (MusicTrack) -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onSetSleepTimer: (Int?) -> Unit,
+    onPlayTrack: (MusicTrack) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BackHandler(onBack = onBack)
+    val brisa = LocalBrisaColors.current
+
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 600.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Top Pill Bar
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(50),
+                    color = brisa.frostedFill,
+                    border = BorderStroke(1.dp, brisa.frostedBorder),
+                    shadowElevation = 2.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("now_playing_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Voltar",
+                                tint = brisa.greenAccent
+                            )
+                        }
+
+                        Text(
+                            text = "Em reprodução",
+                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp),
+                            color = brisa.inkPrimary,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center
+                        )
+
+                        IconButton(
+                            onClick = onOpenEqualizer,
+                            modifier = Modifier.testTag("now_playing_eq_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.GraphicEq,
+                                contentDescription = stringResource(R.string.chip_equalizer),
+                                tint = brisa.orangeAccent
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Frosted Vinyl / Album Art Panel
+            item {
+                BrisaHeroPlayerCard(
+                    track = uiState.currentTrack,
+                    albumArt = uiState.currentAlbumArt,
+                    isPlaying = uiState.isPlaying,
+                    positionMs = uiState.positionMs,
+                    durationMs = uiState.durationMs,
+                    isShuffleEnabled = uiState.isShuffleEnabled,
+                    repeatMode = uiState.repeatMode,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onNext = onNext,
+                    onPrevious = onPrevious,
+                    onSeekTo = onSeekTo,
+                    onToggleShuffle = onToggleShuffle,
+                    onCycleRepeat = onCycleRepeat,
+                    onToggleFavorite = onToggleFavorite
+                )
+            }
+
+            // Sleep timer frosted pill bar
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = brisa.frostedFill,
+                    border = BorderStroke(1.dp, brisa.frostedBorder)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Timer,
+                                contentDescription = null,
+                                tint = brisa.greenAccent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = uiState.sleepTimerRemainingSec?.let { sec ->
+                                    val m = sec / 60
+                                    val s = sec % 60
+                                    "Desligar em %d:%02d".format(m, s)
+                                } ?: "Temporizador",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = brisa.inkPrimary
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(null to "Desligado", 15 to "15m", 30 to "30m").forEach { (mins, label) ->
+                                val selected = mins == uiState.sleepTimerSelectedMinutes
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selected) brisa.greenPanelFill else Color.Transparent,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) brisa.greenPanelBorder else brisa.frostedBorder
+                                    ),
+                                    onClick = { onSetSleepTimer(mins) },
+                                    modifier = Modifier.height(48.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (selected) brisa.greenAccent else brisa.inkSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Up Next Queue
+            item {
+                Text(
+                    text = "Na fila agora (${uiState.queue.size})",
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp),
+                    color = brisa.inkPrimary,
+                    modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+                )
+            }
+
+            items(
+                items = uiState.queue,
+                key = { "queue_${it.id}" }
+            ) { item ->
+                BrisaTrackRowCard(
+                    track = item,
+                    isActive = item.id == uiState.currentTrack?.id,
+                    isPlaying = uiState.isPlaying,
+                    onPlayClick = { onPlayTrack(item) }
+                )
+            }
+
+            item { Spacer(modifier = Modifier.height(24.dp)) }
+        }
+    }
+}

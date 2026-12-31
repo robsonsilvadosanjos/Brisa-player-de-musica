@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Soft outer acoustic ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#40FFFDF6"
+        android:strokeWidth="3.5"
+        android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z" />
+    <!-- Warm amber accent pill dot -->
+    <path
+        android:fillColor="#F59223"
+        android:pathData="M73,31 A5,5 0 1,1 63,31 A5,5 0 1,1 73,31 Z" />
+    <!-- Bold double music note silhouette centered in 66dp safe zone -->
+    <path
+        android:fillColor="#FFFDF6"
+        android:pathData="M45,35 L68,30 C69.66,29.64 71,30.92 71,32.62 L71,61.5 C71,65.64 67.42,69 63,69 C58.58,69 55,65.64 55,61.5 C55,57.36 58.58,54 63,54 C64.45,54 65.81,54.37 67,55.01 L67,40.4 L47,44.75 L47,66.5 C47,70.64 43.42,74 39,74 C34.58,74 31,70.64 31,66.5 C31,62.36 34.58,59 39,59 C40.45,59 41.81,59.37 43,60.01 L43,37.45 C43,36.26 43.84,35.25 45,35 Z" />
+</vector>

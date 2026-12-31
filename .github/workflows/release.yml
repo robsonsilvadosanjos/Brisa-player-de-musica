@@ -1,0 +1,84 @@
+name: Release Assinado
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Tag da release (ex.: v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-signed-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código-fonte
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Validar segredos de assinatura
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Configure os secrets RELEASE_KEYSTORE_BASE64, STORE_PASSWORD e KEY_PASSWORD no repositório do GitHub para gerar o Release assinado."
+            exit 1
+          fi
+
+      - name: Restaurar keystore de release
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "${{ github.workspace }}/my-upload-key.jks"
+
+      - name: Gerar APK e AAB Release assinados
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease bundleRelease
+
+      - name: Preparar arquivos de Release
+        run: |
+          TAG="${{ github.event.inputs.tag_name || github.ref_name }}"
+          RELEASE_NAME="Brisa_player_de_música_Release_${TAG}"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/${RELEASE_NAME}.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "dist/${RELEASE_NAME}.aab"
+          echo "RELEASE_NAME=${RELEASE_NAME}" >> "$GITHUB_ENV"
+          echo "TAG_NAME=${TAG}" >> "$GITHUB_ENV"
+
+      - name: Publicar Release no GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          name: ${{ env.RELEASE_NAME }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            dist/${{ env.RELEASE_NAME }}.apk
+            dist/${{ env.RELEASE_NAME }}.aab
+
+      - name: Remover keystore temporária
+        if: always()
+        run: rm -f "${{ github.workspace }}/my-upload-key.jks"

@@ -1,0 +1,304 @@
+package com.example.player
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.audiofx.BassBoost
+import android.media.audiofx.Equalizer
+import android.net.Uri
+import android.os.Build
+import com.example.model.EqualizerState
+import com.example.model.MusicTrack
+import kotlin.math.roundToInt
+
+class MusicPlayerEngine(
+    private val context: Context,
+    private val onPrepared: (durationMs: Long, positionMs: Long, isPlaying: Boolean) -> Unit,
+    private val onCompletion: () -> Unit,
+    private val onPlaybackError: (String) -> Unit
+) {
+    private var mediaPlayer: MediaPlayer? = null
+    private var equalizer: Equalizer? = null
+    private var bassBoost: BassBoost? = null
+    private var currentEqState: EqualizerState = EqualizerState()
+    private var isPrepared: Boolean = false
+    private var playWhenPrepared: Boolean = true
+    private var pendingSeekMs: Long? = null
+
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var focusRequest: AudioFocusRequest? = null
+    private var onFocusLostPause: (() -> Unit)? = null
+
+    private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                if (isPlaying() || !isPrepared) {
+                    pause()
+                    onFocusLostPause?.invoke()
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                mediaPlayer?.setVolume(0.35f, 0.35f)
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                mediaPlayer?.setVolume(1.0f, 1.0f)
+            }
+        }
+    }
+
+    fun setOnFocusLostListener(listener: () -> Unit) {
+        onFocusLostPause = listener
+    }
+
+    fun playTrack(track: MusicTrack, autoPlay: Boolean = true) {
+        releasePlayerOnly()
+        isPrepared = false
+        playWhenPrepared = autoPlay
+        pendingSeekMs = null
+
+        val player = MediaPlayer().apply {
+            setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            setOnPreparedListener { mp ->
+                if (mediaPlayer !== mp) return@setOnPreparedListener
+                isPrepared = true
+                attachAudioEffects(mp.audioSessionId)
+                val duration = mp.duration.toLong().coerceAtLeast(track.durationMs)
+                pendingSeekMs?.let { seekPos ->
+                    try {
+                        mp.seekTo(seekPos.toInt().coerceAtLeast(0))
+                    } catch (_: IllegalStateException) {
+                    }
+                    pendingSeekMs = null
+                }
+                val started = if (playWhenPrepared && requestAudioFocus()) {
+                    try {
+                        mp.start()
+                        true
+                    } catch (_: IllegalStateException) {
+                        false
+                    }
+                } else {
+                    false
+                }
+                onPrepared(duration, mp.currentPosition.toLong().coerceAtLeast(0L), started)
+            }
+            setOnCompletionListener { mp ->
+                if (mediaPlayer === mp && isPrepared) {
+                    onCompletion()
+                }
+            }
+            setOnErrorListener { mp, what, extra ->
+                if (mediaPlayer === mp) {
+                    releasePlayerOnly()
+                    onPlaybackError("Não foi possível reproduzir \"${track.title}\" (cód. $what/$extra)")
+                }
+                true
+            }
+        }
+
+        try {
+            if (track.rawResId != null) {
+                val afd = context.resources.openRawResourceFd(track.rawResId)
+                player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+            } else {
+                player.setDataSource(context, Uri.parse(track.uriString))
+            }
+            mediaPlayer = player
+            player.prepareAsync()
+        } catch (e: Exception) {
+            player.release()
+            mediaPlayer = null
+            isPrepared = false
+            onPlaybackError("Arquivo indisponível: ${track.title}")
+        }
+    }
+
+    fun resume(): Boolean {
+        val player = mediaPlayer ?: return false
+        if (!isPrepared) {
+            playWhenPrepared = true
+            return true
+        }
+        if (!requestAudioFocus()) return false
+        return try {
+            player.start()
+            true
+        } catch (_: IllegalStateException) {
+            false
+        }
+    }
+
+    fun pause() {
+        playWhenPrepared = false
+        if (!isPrepared) return
+        try {
+            if (mediaPlayer?.isPlaying == true) {
+                mediaPlayer?.pause()
+            }
+        } catch (_: IllegalStateException) {
+        }
+    }
+
+    fun seekTo(positionMs: Long) {
+        val clamped = positionMs.coerceAtLeast(0L)
+        if (!isPrepared) {
+            pendingSeekMs = clamped
+            return
+        }
+        try {
+            mediaPlayer?.seekTo(clamped.toInt())
+        } catch (_: IllegalStateException) {
+        }
+    }
+
+    fun isPlaying(): Boolean {
+        if (!isPrepared) return false
+        return try {
+            mediaPlayer?.isPlaying == true
+        } catch (_: IllegalStateException) {
+            false
+        }
+    }
+
+    fun currentPositionMs(): Long {
+        if (!isPrepared) return pendingSeekMs ?: 0L
+        return try {
+            mediaPlayer?.currentPosition?.toLong()?.coerceAtLeast(0L) ?: 0L
+        } catch (_: IllegalStateException) {
+            0L
+        }
+    }
+
+    fun durationMs(): Long {
+        if (!isPrepared) return 0L
+        return try {
+            mediaPlayer?.duration?.toLong()?.coerceAtLeast(0L) ?: 0L
+        } catch (_: IllegalStateException) {
+            0L
+        }
+    }
+
+    fun applyEqualizerState(state: EqualizerState) {
+        currentEqState = state
+        applyEffectsToSession()
+    }
+
+    private fun attachAudioEffects(sessionId: Int) {
+        releaseEffectsOnly()
+        try {
+            equalizer = Equalizer(0, sessionId)
+        } catch (_: Exception) {
+            equalizer = null
+        }
+        try {
+            bassBoost = BassBoost(0, sessionId)
+        } catch (_: Exception) {
+            bassBoost = null
+        }
+        applyEffectsToSession()
+    }
+
+    private fun applyEffectsToSession() {
+        val state = currentEqState
+        try {
+            equalizer?.let { eq ->
+                eq.enabled = state.enabled
+                val bandCount = eq.numberOfBands.toInt()
+                val range = eq.bandLevelRange
+                val minMb = range[0].toFloat()
+                val maxMb = range[1].toFloat()
+                for (i in 0 until bandCount) {
+                    val db = state.bandLevelsDb.getOrElse(i) { 0f }
+                    // Map -12..+12 dB UI range into device millibel range
+                    val normalized = ((db + 12f) / 24f).coerceIn(0f, 1f)
+                    val targetMb = (minMb + normalized * (maxMb - minMb)).roundToInt().toShort()
+                    eq.setBandLevel(i.toShort(), targetMb)
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        try {
+            bassBoost?.let { boost ->
+                boost.enabled = state.enabled && state.bassBoostStrength > 0
+                if (boost.strengthSupported) {
+                    boost.setStrength(state.bassBoostStrength.coerceIn(0, 1000).toShort())
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun requestAudioFocus(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val req = focusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener(focusChangeListener)
+                .build().also { focusRequest = it }
+            audioManager.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.requestAudioFocus(
+                focusChangeListener,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN
+            ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.abandonAudioFocus(focusChangeListener)
+        }
+    }
+
+    private fun releaseEffectsOnly() {
+        try {
+            equalizer?.release()
+        } catch (_: Exception) {
+        }
+        equalizer = null
+        try {
+            bassBoost?.release()
+        } catch (_: Exception) {
+        }
+        bassBoost = null
+    }
+
+    private fun releasePlayerOnly() {
+        isPrepared = false
+        pendingSeekMs = null
+        releaseEffectsOnly()
+        try {
+            mediaPlayer?.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            mediaPlayer?.release()
+        } catch (_: Exception) {
+        }
+        mediaPlayer = null
+    }
+
+    fun release() {
+        releasePlayerOnly()
+        abandonAudioFocus()
+    }
+}

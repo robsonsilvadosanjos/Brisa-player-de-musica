@@ -1,0 +1,6 @@
+{
+  "name": "Brisa Música",
+  "description": "Player de música local com painel translúcido em verde sálvia e pêssego, reprodução real, equalizador de 5 bandas, pastas e playlists.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

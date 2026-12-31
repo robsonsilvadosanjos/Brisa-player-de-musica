@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Brisa Música</string>
+    <string name="header_title">Brisa player de música</string>
+    <string name="section_select_operation">Selecione uma nova operação</string>
+    <string name="action_open_downloads">Abrir arquivos de áudio</string>
+    <string name="action_open_folder">Escolher pasta de músicas</string>
+    <string name="action_now_playing">Player em reprodução</string>
+    <string name="action_playlists">Minhas playlists e fila</string>
+    <string name="action_settings">Configurações</string>
+    <string name="action_equalizer">Equalizador</string>
+    <string name="chip_equalizer">Equalizador</string>
+    <string name="chip_formats">Formatos de áudio suportados</string>
+    <string name="section_recent_activity">Tocadas recentemente</string>
+    <string name="action_clear">Limpar</string>
+    <string name="cd_menu">Abrir menu</string>
+    <string name="cd_app_logo">Logo Brisa Música</string>
+    <string name="cd_play_pause">Reproduzir ou pausar</string>
+    <string name="cd_previous">Faixa anterior</string>
+    <string name="cd_next">Próxima faixa</string>
+    <string name="cd_remove">Remover</string>
+</resources>
+
