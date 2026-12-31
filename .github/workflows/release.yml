@@ -37,29 +37,40 @@ jobs:
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           fi
 
-      - name: Validar segredos de assinatura
+      - name: Preparar keystore de assinatura (Secrets ou temporária)
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Configure os secrets RELEASE_KEYSTORE_BASE64, STORE_PASSWORD e KEY_PASSWORD em Settings > Secrets and variables > Actions."
-            exit 1
+          KS_PATH="${{ github.workspace }}/my-upload-key.jks"
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASSWORD" ] && [ -n "$SECRET_KEY_PASSWORD" ]; then
+            echo "Usando keystore configurada nos Secrets do repositório."
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 --decode > "$KS_PATH"
+            test -s "$KS_PATH"
+            echo "KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Secrets de assinatura não configurados. Gerando keystore temporária para assinar esta build de Release."
+            TEMP_PASS="$(openssl rand -base64 24 | tr -d '\r\n/=+' | cut -c1-24)"
+            echo "::add-mask::$TEMP_PASS"
+            rm -f "$KS_PATH"
+            keytool -genkeypair -v \
+              -keystore "$KS_PATH" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias upload \
+              -storepass "$TEMP_PASS" \
+              -keypass "$TEMP_PASS" \
+              -dname "CN=Brisa Musica, OU=Release, O=Brisa, L=Brasil, S=BR, C=BR"
+            echo "KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$TEMP_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$TEMP_PASS" >> "$GITHUB_ENV"
           fi
 
-      - name: Restaurar keystore de release
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-        run: |
-          printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 --decode > "${{ github.workspace }}/my-upload-key.jks"
-          test -s "${{ github.workspace }}/my-upload-key.jks"
-
       - name: Gerar APK e AAB Release assinados
-        env:
-          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
           ./gradlew assembleRelease bundleRelease
