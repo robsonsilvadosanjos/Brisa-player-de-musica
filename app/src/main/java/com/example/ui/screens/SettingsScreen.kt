@@ -21,16 +21,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PlayCircleOutline
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Shuffle
@@ -71,11 +67,8 @@ fun SettingsScreen(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenEqualizer: () -> Unit,
-    onOpenPlaylists: () -> Unit,
-    onOpenNowPlaying: () -> Unit,
-    onPickAudioFiles: () -> Unit,
-    onPickMusicFolder: () -> Unit,
-    onClearRecentHistory: () -> Unit,
+    notificationsEnabled: Boolean,
+    onRequestNotifications: () -> Unit,
     bottomContentPadding: Dp,
     modifier: Modifier = Modifier
 ) {
@@ -350,6 +343,59 @@ fun SettingsScreen(
                                 )
                             }
                         }
+
+                        // Playback Notifications Permission Row
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = brisa.frostedFill,
+                            border = BorderStroke(
+                                1.dp,
+                                if (notificationsEnabled) brisa.greenPanelBorder else brisa.orangePanelBorder
+                            ),
+                            onClick = onRequestNotifications,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("settings_notifications_button")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = if (notificationsEnabled) {
+                                            Icons.Rounded.NotificationsActive
+                                        } else {
+                                            Icons.Rounded.NotificationsOff
+                                        },
+                                        contentDescription = null,
+                                        tint = if (notificationsEnabled) brisa.greenAccent else brisa.orangeAccent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = stringResource(R.string.settings_notifications_title),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = brisa.inkPrimary
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(
+                                        if (notificationsEnabled) {
+                                            R.string.settings_notifications_enabled
+                                        } else {
+                                            R.string.settings_notifications_disabled
+                                        }
+                                    ),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (notificationsEnabled) brisa.greenAccent else brisa.orangeAccent
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -422,123 +468,6 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-            }
-
-            // Library & Shortcuts Card (moved from the top menu drawer)
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = brisa.frostedFill,
-                    border = BorderStroke(1.dp, brisa.frostedBorder)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.LibraryMusic,
-                                contentDescription = null,
-                                tint = brisa.greenAccent
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "Biblioteca e atalhos",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = brisa.greenAccent
-                            )
-                        }
-
-                        val shortcuts = listOf(
-                            Triple(Icons.Rounded.PlayCircleOutline, "Player em reprodução", onOpenNowPlaying),
-                            Triple(Icons.Rounded.QueueMusic, "Playlists e biblioteca", onOpenPlaylists),
-                            Triple(Icons.Rounded.AudioFile, "Abrir arquivos de áudio", onPickAudioFiles),
-                            Triple(Icons.Rounded.CreateNewFolder, "Escolher pasta de músicas", onPickMusicFolder)
-                        )
-
-                        shortcuts.forEach { (icon, title, action) ->
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = brisa.greenPanelFill,
-                                border = BorderStroke(1.dp, brisa.greenPanelBorder),
-                                onClick = action,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        tint = brisa.greenAccent,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = title,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = brisa.greenAccent
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(2.dp))
-
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = brisa.orangePanelFill,
-                            border = BorderStroke(1.dp, brisa.orangePanelBorder),
-                            onClick = onClearRecentHistory,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("settings_clear_history_button")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DeleteSweep,
-                                    contentDescription = null,
-                                    tint = brisa.orangeAccent
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "Limpar histórico de tocadas recentemente",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = brisa.orangeAccent
-                                )
-                            }
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = null,
-                                tint = brisa.inkSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            val tracksLabel = if (uiState.libraryTracks.size == 1) "1 faixa" else "${uiState.libraryTracks.size} faixas"
-                            val playlistsLabel = if (uiState.playlists.size == 1) "1 playlist salva" else "${uiState.playlists.size} playlists salvas"
-                            Text(
-                                text = "Brisa Música • $tracksLabel e $playlistsLabel localmente",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = brisa.inkSecondary
-                            )
                         }
                     }
                 }

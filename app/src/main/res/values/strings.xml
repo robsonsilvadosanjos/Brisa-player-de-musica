@@ -18,5 +18,15 @@
     <string name="cd_previous">Faixa anterior</string>
     <string name="cd_next">Próxima faixa</string>
     <string name="cd_remove">Remover</string>
+    <string name="notif_channel_playback_name">Controles de reprodução</string>
+    <string name="notif_channel_playback_desc">Exibe a música atual e os controles de reprodução na barra de notificações e na tela de bloqueio.</string>
+    <string name="notif_action_close">Fechar</string>
+    <string name="notif_action_pause">Pausar</string>
+    <string name="notif_action_play">Reproduzir</string>
+    <string name="settings_notifications_title">Notificações de reprodução</string>
+    <string name="settings_notifications_enabled">Ativadas</string>
+    <string name="settings_notifications_disabled">Desativadas</string>
+    <string name="settings_notifications_button_allow">Permitir</string>
+    <string name="settings_notifications_button_manage">Gerenciar</string>
 </resources>
 

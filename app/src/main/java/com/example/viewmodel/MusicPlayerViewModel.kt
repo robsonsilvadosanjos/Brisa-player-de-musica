@@ -17,7 +17,9 @@ import com.example.model.EqualizerState
 import com.example.model.MusicTrack
 import com.example.model.Playlist
 import com.example.model.RepeatMode
+import com.example.player.BrisaPlaybackService
 import com.example.player.MusicPlayerEngine
+import com.example.player.PlaybackControlBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -89,6 +91,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val currentTrack: MusicTrack? = null,
         val currentAlbumArt: Bitmap? = null,
         val isPlaying: Boolean = false,
+        val isPausedByTransientFocus: Boolean = false,
         val positionMs: Long = 0L,
         val durationMs: Long = 0L,
         val isShuffleEnabled: Boolean = false,
@@ -106,7 +109,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 it.copy(
                     durationMs = preparedDuration,
                     positionMs = preparedPos,
-                    isPlaying = actuallyPlaying
+                    isPlaying = actuallyPlaying,
+                    isPausedByTransientFocus = !actuallyPlaying && it.isPausedByTransientFocus
                 )
             }
             if (actuallyPlaying) {
@@ -200,16 +204,90 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     )
 
     init {
-        engine.setOnFocusLostListener {
-            _playbackState.update { it.copy(isPlaying = false) }
+        BrisaPlaybackService.ensureNotificationChannel(application)
+        PlaybackControlBridge.onTogglePlayPause = { togglePlayPause() }
+        PlaybackControlBridge.onPlay = {
+            if (!_playbackState.value.isPlaying) togglePlayPause()
+        }
+        PlaybackControlBridge.onPause = { pausePlayback() }
+        PlaybackControlBridge.onNext = { skipNext() }
+        PlaybackControlBridge.onPrevious = { skipPrevious() }
+        PlaybackControlBridge.onStop = { pausePlayback() }
+
+        engine.setOnFocusLostListener { isTransient ->
+            _playbackState.update {
+                it.copy(
+                    isPlaying = false,
+                    isPausedByTransientFocus = isTransient
+                )
+            }
             stopPositionTicker()
+        }
+        engine.setOnFocusRegainedListener {
+            _playbackState.update {
+                it.copy(
+                    isPlaying = true,
+                    isPausedByTransientFocus = false
+                )
+            }
+            startPositionTicker()
         }
         viewModelScope.launch {
             effectiveEqualizerFlow.collect { eqState ->
                 engine.applyEqualizerState(eqState)
             }
         }
+        viewModelScope.launch {
+            _playbackState
+                .map {
+                    PlaybackNotifSnapshot(
+                        track = it.currentTrack,
+                        isPlaying = it.isPlaying,
+                        albumArt = it.currentAlbumArt,
+                        keepForeground = it.isPausedByTransientFocus
+                    )
+                }
+                .distinctUntilChanged()
+                .collect { snap ->
+                    BrisaPlaybackService.sync(
+                        getApplication(),
+                        snap.track,
+                        snap.isPlaying,
+                        snap.albumArt,
+                        keepForeground = snap.keepForeground
+                    )
+                }
+        }
         seedInitialLibraryIfNeeded()
+    }
+
+    private data class PlaybackNotifSnapshot(
+        val track: MusicTrack?,
+        val isPlaying: Boolean,
+        val albumArt: Bitmap?,
+        val keepForeground: Boolean
+    )
+
+    fun pausePlayback() {
+        engine.pause()
+        stopPositionTicker()
+        _playbackState.update {
+            it.copy(
+                isPlaying = false,
+                isPausedByTransientFocus = false
+            )
+        }
+    }
+
+    fun refreshNotification() {
+        val pb = _playbackState.value
+        BrisaPlaybackService.sync(
+            getApplication(),
+            pb.currentTrack,
+            pb.isPlaying,
+            pb.currentAlbumArt,
+            keepForeground = pb.isPausedByTransientFocus
+        )
     }
 
     private fun seedInitialLibraryIfNeeded() {
@@ -264,14 +342,16 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun playTrack(track: MusicTrack, customQueue: List<MusicTrack>? = null) {
-        val activeQueue = customQueue ?: uiState.value.queue.ifEmpty { uiState.value.libraryTracks }
+        val pb = _playbackState.value
+        val activeQueue = customQueue ?: pb.queue.ifEmpty { uiState.value.queue.ifEmpty { uiState.value.libraryTracks } }
         _playbackState.update {
             it.copy(
                 queue = if (activeQueue.any { t -> t.id == track.id }) activeQueue else listOf(track) + activeQueue,
                 currentTrack = track,
                 positionMs = 0L,
                 durationMs = track.durationMs,
-                isPlaying = true
+                isPlaying = true,
+                isPausedByTransientFocus = true
             )
         }
         engine.playTrack(track, autoPlay = true)
@@ -284,16 +364,21 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun togglePlayPause() {
         val pb = _playbackState.value
-        val activeTrack = pb.currentTrack ?: uiState.value.libraryTracks.firstOrNull() ?: return
+        val activeTrack = pb.currentTrack ?: pb.queue.firstOrNull() ?: uiState.value.libraryTracks.firstOrNull() ?: return
 
         if (pb.isPlaying) {
-            engine.pause()
-            stopPositionTicker()
-            _playbackState.update { it.copy(isPlaying = false) }
+            pausePlayback()
         } else {
             if (pb.currentTrack?.id == activeTrack.id && engine.resume()) {
-                _playbackState.update { it.copy(isPlaying = true) }
+                _playbackState.update {
+                    it.copy(
+                        isPlaying = true,
+                        isPausedByTransientFocus = false
+                    )
+                }
                 startPositionTicker()
+            } else if (engine.isAwaitingFocus()) {
+                _playbackState.update { it.copy(isPausedByTransientFocus = true) }
             } else {
                 playTrack(activeTrack)
             }
@@ -301,10 +386,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun skipNext() {
-        val queue = uiState.value.queue
+        val pb = _playbackState.value
+        val queue = pb.queue.ifEmpty { uiState.value.queue }
         if (queue.isEmpty()) return
-        val current = uiState.value.currentTrack
-        val nextTrack = if (uiState.value.isShuffleEnabled && queue.size > 1) {
+        val current = pb.currentTrack ?: uiState.value.currentTrack
+        val nextTrack = if (pb.isShuffleEnabled && queue.size > 1) {
             queue.filter { it.id != current?.id }.randomOrNull() ?: queue.first()
         } else {
             val currentIdx = queue.indexOfFirst { it.id == current?.id }
@@ -319,16 +405,17 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             seekTo(0L)
             return
         }
-        val queue = uiState.value.queue
+        val pb = _playbackState.value
+        val queue = pb.queue.ifEmpty { uiState.value.queue }
         if (queue.isEmpty()) return
-        val current = uiState.value.currentTrack
+        val current = pb.currentTrack ?: uiState.value.currentTrack
         val currentIdx = queue.indexOfFirst { it.id == current?.id }
         val prevIdx = if (currentIdx <= 0) queue.lastIndex else currentIdx - 1
         playTrack(queue[prevIdx], queue)
     }
 
     fun seekTo(positionMs: Long) {
-        val duration = uiState.value.durationMs
+        val duration = _playbackState.value.durationMs.takeIf { it > 0L } ?: uiState.value.durationMs
         val clamped = if (duration > 0L) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L)
         engine.seekTo(clamped)
         _playbackState.update { it.copy(positionMs = clamped) }
@@ -349,7 +436,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     private fun handleTrackCompleted() {
         val pb = _playbackState.value
-        val queue = uiState.value.queue
+        val queue = pb.queue.ifEmpty { uiState.value.queue }
         val current = pb.currentTrack
 
         when (pb.repeatMode) {
@@ -365,7 +452,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     playTrack(queue[currentIdx + 1], queue)
                 } else {
                     stopPositionTicker()
-                    _playbackState.update { it.copy(isPlaying = false, positionMs = 0L) }
+                    _playbackState.update {
+                        it.copy(
+                            isPlaying = false,
+                            isPausedByTransientFocus = false,
+                            positionMs = 0L
+                        )
+                    }
                 }
             }
         }
@@ -654,6 +747,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         stopPositionTicker()
         sleepTimerJob?.cancel()
         eqSaveJob?.cancel()
+        PlaybackControlBridge.onTogglePlayPause = null
+        PlaybackControlBridge.onPlay = null
+        PlaybackControlBridge.onPause = null
+        PlaybackControlBridge.onNext = null
+        PlaybackControlBridge.onPrevious = null
+        PlaybackControlBridge.onStop = null
+        BrisaPlaybackService.stop(getApplication())
         engine.release()
     }
 }

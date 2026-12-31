@@ -9,6 +9,7 @@ import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import com.example.model.EqualizerState
 import com.example.model.MusicTrack
 import kotlin.math.roundToInt
@@ -26,31 +27,68 @@ class MusicPlayerEngine(
     private var isPrepared: Boolean = false
     private var playWhenPrepared: Boolean = true
     private var pendingSeekMs: Long? = null
+    private var completionFiredForCurrent: Boolean = false
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var focusRequest: AudioFocusRequest? = null
-    private var onFocusLostPause: (() -> Unit)? = null
+    private var resumeOnFocusGain: Boolean = false
+    private var playbackDelayedByFocus: Boolean = false
+    private var onFocusLostPause: ((isTransient: Boolean) -> Unit)? = null
+    private var onFocusRegainedPlay: (() -> Unit)? = null
 
     private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
-            AudioManager.AUDIOFOCUS_LOSS,
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                resumeOnFocusGain = false
+                playbackDelayedByFocus = false
+                if (isPlaying() || (playWhenPrepared && !isPrepared)) {
+                    pauseInternal(clearTransientResume = true)
+                    onFocusLostPause?.invoke(false)
+                }
+            }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                if (isPlaying() || !isPrepared) {
-                    pause()
-                    onFocusLostPause?.invoke()
+                val shouldResume = isPlaying() || (playWhenPrepared && !isPrepared)
+                if (shouldResume) {
+                    resumeOnFocusGain = true
+                    pauseInternal(clearTransientResume = false)
+                    onFocusLostPause?.invoke(true)
                 }
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                mediaPlayer?.setVolume(0.35f, 0.35f)
+                try {
+                    mediaPlayer?.setVolume(0.35f, 0.35f)
+                } catch (_: IllegalStateException) {
+                }
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
-                mediaPlayer?.setVolume(1.0f, 1.0f)
+                try {
+                    mediaPlayer?.setVolume(1.0f, 1.0f)
+                } catch (_: IllegalStateException) {
+                }
+                if (resumeOnFocusGain || playbackDelayedByFocus) {
+                    resumeOnFocusGain = false
+                    playbackDelayedByFocus = false
+                    if (isPrepared && !isPlaying()) {
+                        try {
+                            mediaPlayer?.start()
+                            onFocusRegainedPlay?.invoke()
+                        } catch (_: IllegalStateException) {
+                        }
+                    } else if (!isPrepared) {
+                        playWhenPrepared = true
+                        onFocusRegainedPlay?.invoke()
+                    }
+                }
             }
         }
     }
 
-    fun setOnFocusLostListener(listener: () -> Unit) {
+    fun setOnFocusLostListener(listener: (isTransient: Boolean) -> Unit) {
         onFocusLostPause = listener
+    }
+
+    fun setOnFocusRegainedListener(listener: () -> Unit) {
+        onFocusRegainedPlay = listener
     }
 
     fun playTrack(track: MusicTrack, autoPlay: Boolean = true) {
@@ -58,8 +96,12 @@ class MusicPlayerEngine(
         isPrepared = false
         playWhenPrepared = autoPlay
         pendingSeekMs = null
+        completionFiredForCurrent = false
+        resumeOnFocusGain = false
+        playbackDelayedByFocus = false
 
         val player = MediaPlayer().apply {
+            setWakeMode(context.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -78,12 +120,22 @@ class MusicPlayerEngine(
                     }
                     pendingSeekMs = null
                 }
-                val started = if (playWhenPrepared && requestAudioFocus()) {
-                    try {
-                        mp.start()
-                        true
-                    } catch (_: IllegalStateException) {
-                        false
+                val started = if (playWhenPrepared) {
+                    when (requestAudioFocusResult()) {
+                        AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> {
+                            try {
+                                mp.setVolume(1.0f, 1.0f)
+                                mp.start()
+                                true
+                            } catch (_: IllegalStateException) {
+                                false
+                            }
+                        }
+                        AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> {
+                            playbackDelayedByFocus = true
+                            false
+                        }
+                        else -> false
                     }
                 } else {
                     false
@@ -91,7 +143,8 @@ class MusicPlayerEngine(
                 onPrepared(duration, mp.currentPosition.toLong().coerceAtLeast(0L), started)
             }
             setOnCompletionListener { mp ->
-                if (mediaPlayer === mp && isPrepared) {
+                if (mediaPlayer === mp && isPrepared && !completionFiredForCurrent) {
+                    completionFiredForCurrent = true
                     onCompletion()
                 }
             }
@@ -106,9 +159,9 @@ class MusicPlayerEngine(
 
         try {
             if (track.rawResId != null) {
-                val afd = context.resources.openRawResourceFd(track.rawResId)
-                player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                afd.close()
+                context.resources.openRawResourceFd(track.rawResId).use { afd ->
+                    player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                }
             } else {
                 player.setDataSource(context, Uri.parse(track.uriString))
             }
@@ -128,16 +181,35 @@ class MusicPlayerEngine(
             playWhenPrepared = true
             return true
         }
-        if (!requestAudioFocus()) return false
-        return try {
-            player.start()
-            true
-        } catch (_: IllegalStateException) {
-            false
+        return when (requestAudioFocusResult()) {
+            AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> {
+                resumeOnFocusGain = false
+                playbackDelayedByFocus = false
+                try {
+                    player.setVolume(1.0f, 1.0f)
+                    player.start()
+                    true
+                } catch (_: IllegalStateException) {
+                    false
+                }
+            }
+            AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> {
+                playbackDelayedByFocus = true
+                false
+            }
+            else -> false
         }
     }
 
     fun pause() {
+        pauseInternal(clearTransientResume = true)
+    }
+
+    private fun pauseInternal(clearTransientResume: Boolean) {
+        if (clearTransientResume) {
+            resumeOnFocusGain = false
+            playbackDelayedByFocus = false
+        }
         playWhenPrepared = false
         if (!isPrepared) return
         try {
@@ -168,6 +240,8 @@ class MusicPlayerEngine(
             false
         }
     }
+
+    fun isAwaitingFocus(): Boolean = playbackDelayedByFocus || resumeOnFocusGain
 
     fun currentPositionMs(): Long {
         if (!isPrepared) return pendingSeekMs ?: 0L
@@ -238,7 +312,7 @@ class MusicPlayerEngine(
         }
     }
 
-    private fun requestAudioFocus(): Boolean {
+    private fun requestAudioFocusResult(): Int {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val req = focusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(
@@ -247,16 +321,18 @@ class MusicPlayerEngine(
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
+                .setAcceptsDelayedFocusGain(true)
+                .setWillPauseWhenDucked(false)
                 .setOnAudioFocusChangeListener(focusChangeListener)
                 .build().also { focusRequest = it }
-            audioManager.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            audioManager.requestAudioFocus(req)
         } else {
             @Suppress("DEPRECATION")
             audioManager.requestAudioFocus(
                 focusChangeListener,
                 AudioManager.STREAM_MUSIC,
                 AudioManager.AUDIOFOCUS_GAIN
-            ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            )
         }
     }
 

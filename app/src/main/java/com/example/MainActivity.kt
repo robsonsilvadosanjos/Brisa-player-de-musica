@@ -1,6 +1,12 @@
 package com.example
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -20,13 +26,23 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.AppThemeMode
@@ -66,6 +82,60 @@ class MainActivity : ComponentActivity() {
 private fun BrisaPlayerAppRoot(viewModel: MusicPlayerViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var notificationsEnabled by remember {
+        mutableStateOf(arePlaybackNotificationsEnabled(context))
+    }
+    var hasRequestedNotificationOnce by rememberSaveable { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notificationsEnabled = granted && arePlaybackNotificationsEnabled(context)
+        if (notificationsEnabled) {
+            viewModel.refreshNotification()
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val enabledNow = arePlaybackNotificationsEnabled(context)
+                notificationsEnabled = enabledNow
+                if (enabledNow) {
+                    viewModel.refreshNotification()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(Unit) {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !hasRequestedNotificationOnce &&
+            !isPostNotificationsGranted(context)
+        ) {
+            hasRequestedNotificationOnce = true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    val openOrRequestNotifications: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isPostNotificationsGranted(context)) {
+            if (!hasRequestedNotificationOnce) {
+                hasRequestedNotificationOnce = true
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                openAppNotificationSettings(context)
+            }
+        } else {
+            openAppNotificationSettings(context)
+        }
+    }
 
     val audioPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -183,11 +253,8 @@ private fun BrisaPlayerAppRoot(viewModel: MusicPlayerViewModel) {
                                 onToggleShuffle = { viewModel.toggleShuffle() },
                                 onCycleRepeat = { viewModel.cycleRepeatMode() },
                                 onOpenEqualizer = { viewModel.navigateTo(PlayerDestination.EQUALIZER) },
-                                onOpenPlaylists = { viewModel.navigateTo(PlayerDestination.PLAYLISTS) },
-                                onOpenNowPlaying = { viewModel.navigateTo(PlayerDestination.NOW_PLAYING) },
-                                onPickAudioFiles = { audioPickerLauncher.launch(arrayOf("audio/*")) },
-                                onPickMusicFolder = { folderPickerLauncher.launch(null) },
-                                onClearRecentHistory = { viewModel.clearRecentHistory() },
+                                notificationsEnabled = notificationsEnabled,
+                                onRequestNotifications = openOrRequestNotifications,
                                 bottomContentPadding = miniPlayerReserve
                             )
                         }
@@ -215,5 +282,38 @@ private fun BrisaPlayerAppRoot(viewModel: MusicPlayerViewModel) {
                 }
             }
         }
+    }
+}
+
+private fun isPostNotificationsGranted(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
+}
+
+private fun arePlaybackNotificationsEnabled(context: Context): Boolean {
+    return isPostNotificationsGranted(context) &&
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
+}
+
+private fun openAppNotificationSettings(context: Context) {
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        }
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = android.net.Uri.fromParts("package", context.packageName, null)
+        }
+    }
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(intent)
+    } catch (_: Exception) {
     }
 }
