@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/assets/brisa_musica_icon.png" alt="Ícone do Brisa Música" width="136" />
 
-  <h1>Brisa Música</h1>
+  <h1>Brisa player de música</h1>
 
   <p>
     Player de música local para Android construído em <strong>Kotlin</strong> e <strong>Jetpack Compose</strong>,<br />
@@ -132,5 +132,5 @@ Você também pode disparar manualmente em **Actions → Release Assinado → Ru
 ---
 
 <div align="center">
-  <sub>Desenvolvido com carinho para o projeto <strong>Brisa Música</strong>.</sub>
+  <sub>Desenvolvido com carinho para o projeto <strong>Brisa player de música</strong>.</sub>
 </div>
