@@ -109,7 +109,7 @@ object AudioFileScanner {
         Playlist(
             id = "pl_relax",
             name = "Foco & Pêssego",
-            description = "Seleção acústica suave para concentrar",
+            description = "Seleção acústica suave para se concentrar",
             trackIds = listOf(
                 "bundled_brisa_no_jardim",
                 "bundled_tarde_pessego",
@@ -119,6 +119,14 @@ object AudioFileScanner {
             isOrange = true
         )
     )
+
+    fun resolveBundledRawResId(trackId: String): Int? = when (trackId) {
+        "bundled_brisa_no_jardim" -> R.raw.brisa_no_jardim
+        "bundled_tarde_pessego" -> R.raw.tarde_pessego
+        "bundled_manha_serena" -> R.raw.manha_serena
+        "bundled_luz_ambar" -> R.raw.luz_ambar
+        else -> null
+    }
 
     suspend fun importAudioUris(
         context: Context,
@@ -263,7 +271,9 @@ object AudioFileScanner {
         val cleanTitle = metaTitle?.takeIf { it.isNotBlank() }
             ?: displayName.substringBeforeLast('.').ifBlank { displayName }
 
-        val stableUriId = UUID.nameUUIDFromBytes(uri.toString().toByteArray()).toString().take(12)
+        val stableUriId = UUID.nameUUIDFromBytes(
+            uri.toString().toByteArray(Charsets.UTF_8)
+        ).toString().take(12)
         return MusicTrack(
             id = "uri_$stableUriId",
             title = cleanTitle,
@@ -321,8 +331,13 @@ object AudioFileScanner {
     fun formatDuration(ms: Long): String {
         if (ms <= 0L) return "0:00"
         val totalSeconds = (ms / 1000L).toInt()
-        val minutes = totalSeconds / 60
+        val hours = totalSeconds / 3600
+        val minutes = (totalSeconds % 3600) / 60
         val seconds = totalSeconds % 60
-        return String.format(Locale.US, "%d:%02d", minutes, seconds)
+        return if (hours > 0) {
+            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(Locale.US, "%d:%02d", minutes, seconds)
+        }
     }
 }

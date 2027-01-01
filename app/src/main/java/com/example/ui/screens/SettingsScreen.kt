@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +58,13 @@ import com.example.ui.components.BrisaOperationPanel
 import com.example.ui.components.PanelGlyphType
 import com.example.ui.theme.LocalBrisaColors
 import com.example.viewmodel.BrisaPlayerUiState
+
+private val SLEEP_TIMER_OPTIONS = listOf(
+    null to "Desligado",
+    15 to "15 min",
+    30 to "30 min",
+    60 to "60 min"
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -99,8 +107,9 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(50),
                     color = brisa.frostedFill,
-                    border = BorderStroke(1.dp, brisa.frostedBorder),
-                    shadowElevation = 2.dp
+                    border = BorderStroke(1.2.dp, brisa.frostedBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Row(
                         modifier = Modifier
@@ -152,7 +161,9 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(26.dp),
                     color = brisa.greenPanelFill,
-                    border = BorderStroke(1.2.dp, brisa.greenPanelBorder)
+                    border = BorderStroke(1.2.dp, brisa.greenPanelBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp),
@@ -176,11 +187,13 @@ fun SettingsScreen(
                             val selected = uiState.themeMode == mode
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = if (selected) brisa.frostedFill else Color.Transparent,
+                                color = if (selected) brisa.greenPanelInner else Color.Transparent,
                                 border = BorderStroke(
                                     1.dp,
                                     if (selected) brisa.greenPanelBorder else brisa.frostedBorder
                                 ),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
                                 onClick = { onSelectThemeMode(mode) },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -222,7 +235,9 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(26.dp),
                     color = brisa.orangePanelFill,
-                    border = BorderStroke(1.2.dp, brisa.orangePanelBorder)
+                    border = BorderStroke(1.2.dp, brisa.orangePanelBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp),
@@ -248,7 +263,10 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Shuffle,
                                     contentDescription = null,
@@ -259,7 +277,9 @@ fun SettingsScreen(
                                 Text(
                                     text = "Modo aleatório",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = brisa.inkPrimary
+                                    color = brisa.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Switch(
@@ -280,8 +300,10 @@ fun SettingsScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = brisa.frostedFill,
+                            color = brisa.orangePanelInner,
                             border = BorderStroke(1.dp, brisa.orangePanelBorder),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                             onClick = onCycleRepeat,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -319,8 +341,10 @@ fun SettingsScreen(
                         // Equalizer Quick Access Row
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = brisa.frostedFill,
+                            color = brisa.orangePanelInner,
                             border = BorderStroke(1.dp, brisa.orangePanelBorder),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                             onClick = onOpenEqualizer,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -349,11 +373,13 @@ fun SettingsScreen(
                         // Playback Notifications Permission Row
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = brisa.frostedFill,
+                            color = if (notificationsEnabled) brisa.greenPanelInner else brisa.orangePanelInner,
                             border = BorderStroke(
                                 1.dp,
                                 if (notificationsEnabled) brisa.greenPanelBorder else brisa.orangePanelBorder
                             ),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                             onClick = onRequestNotifications,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -402,8 +428,10 @@ fun SettingsScreen(
                         // Background Battery Settings Shortcut Row
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = brisa.frostedFill,
+                            color = brisa.orangePanelInner,
                             border = BorderStroke(1.dp, brisa.orangePanelBorder),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                             onClick = onOpenBatterySettings,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -448,7 +476,9 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     color = brisa.frostedFill,
-                    border = BorderStroke(1.dp, brisa.frostedBorder)
+                    border = BorderStroke(1.2.dp, brisa.frostedBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp),
@@ -487,7 +517,7 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            listOf(null to "Desligado", 15 to "15 min", 30 to "30 min", 60 to "60 min").forEach { (mins, label) ->
+                            SLEEP_TIMER_OPTIONS.forEach { (mins, label) ->
                                 val selected = mins == uiState.sleepTimerSelectedMinutes
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
@@ -496,16 +526,24 @@ fun SettingsScreen(
                                         1.dp,
                                         if (selected) brisa.greenPanelBorder else brisa.frostedBorder
                                     ),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = 0.dp,
                                     onClick = { onSetSleepTimer(mins) },
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 4.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Text(
                                             text = label,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = if (selected) brisa.greenAccent else brisa.inkSecondary
+                                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                                            color = if (selected) brisa.greenAccent else brisa.inkSecondary,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -523,7 +561,9 @@ fun SettingsScreen(
                         .testTag("settings_supported_formats_card"),
                     shape = RoundedCornerShape(26.dp),
                     color = brisa.greenPanelFill,
-                    border = BorderStroke(1.2.dp, brisa.greenPanelBorder)
+                    border = BorderStroke(1.2.dp, brisa.greenPanelBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp),
@@ -557,11 +597,13 @@ fun SettingsScreen(
                                 val isOrange = idx % 2 == 1
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (isOrange) brisa.orangePanelFill else brisa.frostedFill,
+                                    color = if (isOrange) brisa.orangePanelFill else brisa.greenPanelInner,
                                     border = BorderStroke(
                                         1.dp,
                                         if (isOrange) brisa.orangePanelBorder else brisa.greenPanelBorder
-                                    )
+                                    ),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = 0.dp
                                 ) {
                                     Text(
                                         text = fmt,

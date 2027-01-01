@@ -161,8 +161,9 @@ fun BrisaTopHeaderPill(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(50),
         color = brisa.frostedFill,
-        border = BorderStroke(1.dp, brisa.frostedBorder),
-        shadowElevation = 2.dp
+        border = BorderStroke(1.2.dp, brisa.frostedBorder),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
@@ -263,14 +264,13 @@ fun BrisaOperationPanel(
     val accent = if (isOrange) brisa.orangeAccent else brisa.greenAccent
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick),
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = fill,
         border = BorderStroke(1.2.dp, border),
-        shadowElevation = 1.dp
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
@@ -580,13 +580,13 @@ fun BrisaCompactPillChip(
     val accent = if (isOrange) brisa.orangeAccent else brisa.greenAccent
 
     Surface(
-        modifier = modifier
-            .height(50.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
+        onClick = onClick,
+        modifier = modifier.height(50.dp),
         shape = RoundedCornerShape(16.dp),
         color = fill,
-        border = BorderStroke(1.dp, border)
+        border = BorderStroke(1.dp, border),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
@@ -634,19 +634,18 @@ fun BrisaTrackRowCard(
     val badgeBg = if (isOrange) brisa.orangePanelFill else brisa.greenPanelFill
 
     val cardBorderColor by animateColorAsState(
-        targetValue = if (isActive) badgeAccent.copy(alpha = 0.7f) else brisa.frostedBorder,
+        targetValue = if (isActive) badgeAccent else brisa.frostedBorder,
         label = "trackBorder"
     )
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .clickable(onClick = onPlayClick),
+        onClick = onPlayClick,
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         color = brisa.frostedFill,
         border = BorderStroke(if (isActive) 1.4.dp else 1.dp, cardBorderColor),
-        shadowElevation = if (isActive) 2.dp else 0.dp
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
@@ -747,31 +746,16 @@ fun BrisaMiniPlayerBar(
     val accent = if (isOrange) brisa.orangeAccent else brisa.greenAccent
     val border = if (isOrange) brisa.orangePanelBorder else brisa.greenPanelBorder
 
-    val discRotation: Float = if (isPlaying) {
-        val infiniteTransition = rememberInfiniteTransition(label = "miniDisc")
-        infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 8000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "discRotation"
-        ).value
-    } else {
-        0f
-    }
-
     Surface(
+        onClick = onOpenNowPlaying,
         modifier = modifier
             .fillMaxWidth()
-            .testTag("mini_player_bar")
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onOpenNowPlaying),
+            .testTag("mini_player_bar"),
         shape = RoundedCornerShape(24.dp),
-        color = brisa.frostedFill.copy(alpha = 0.92f),
+        color = brisa.frostedFill,
         border = BorderStroke(1.2.dp, border),
-        shadowElevation = 6.dp
+        tonalElevation = 0.dp,
+        shadowElevation = 4.dp
     ) {
         Column {
             Row(
@@ -798,19 +782,11 @@ fun BrisaMiniPlayerBar(
                                 .clip(CircleShape)
                         )
                     } else {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            rotate(if (isPlaying) discRotation else 0f) {
-                                drawCircle(
-                                    color = accent.copy(alpha = 0.25f),
-                                    radius = size.minDimension * 0.34f,
-                                    style = Stroke(width = 2.dp.toPx())
-                                )
-                                drawCircle(
-                                    color = accent,
-                                    radius = size.minDimension * 0.10f
-                                )
-                            }
-                        }
+                        MiniVinylDiscCanvas(
+                            isPlaying = isPlaying,
+                            accent = accent,
+                            modifier = Modifier.fillMaxSize()
+                        )
                         Icon(
                             imageVector = Icons.Rounded.MusicNote,
                             contentDescription = null,
@@ -885,6 +861,42 @@ fun BrisaMiniPlayerBar(
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))
+        }
+    }
+}
+
+@Composable
+private fun MiniVinylDiscCanvas(
+    isPlaying: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val rotationState = if (isPlaying) {
+        val infiniteTransition = rememberInfiniteTransition(label = "miniDisc")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 8000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "discRotation"
+        )
+    } else {
+        null
+    }
+
+    Canvas(modifier = modifier) {
+        rotate(rotationState?.value ?: 0f) {
+            drawCircle(
+                color = accent.copy(alpha = 0.25f),
+                radius = size.minDimension * 0.34f,
+                style = Stroke(width = 2.dp.toPx())
+            )
+            drawCircle(
+                color = accent,
+                radius = size.minDimension * 0.10f
+            )
         }
     }
 }

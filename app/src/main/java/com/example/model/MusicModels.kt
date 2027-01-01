@@ -44,7 +44,7 @@ data class Playlist(
 data class EqualizerState(
     val enabled: Boolean = true,
     val presetName: String = "Natural",
-    val bandLabels: List<String> = listOf("60Hz", "230Hz", "910Hz", "3.6kHz", "14kHz"),
+    val bandLabels: List<String> = listOf("60 Hz", "230 Hz", "910 Hz", "3,6 kHz", "14 kHz"),
     val bandLevelsDb: List<Float> = listOf(0f, 0f, 0f, 0f, 0f),
     val bassBoostStrength: Int = 280
 )

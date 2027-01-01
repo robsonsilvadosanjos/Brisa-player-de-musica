@@ -10,9 +10,17 @@ import android.media.audiofx.Equalizer
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import com.example.data.AudioFileScanner
 import com.example.model.EqualizerState
 import com.example.model.MusicTrack
 import kotlin.math.roundToInt
+
+enum class ResumeResult {
+    STARTED,
+    DELAYED,
+    FAILED,
+    NOT_LOADED
+}
 
 class MusicPlayerEngine(
     private val context: Context,
@@ -111,10 +119,19 @@ class MusicPlayerEngine(
                 if (mediaPlayer !== mp) return@setOnPreparedListener
                 isPrepared = true
                 attachAudioEffects(mp.audioSessionId)
-                val duration = mp.duration.toLong().coerceAtLeast(track.durationMs)
+                val duration = try {
+                    mp.duration.toLong().coerceAtLeast(track.durationMs).coerceAtLeast(0L)
+                } catch (_: IllegalStateException) {
+                    track.durationMs.coerceAtLeast(0L)
+                }
                 pendingSeekMs?.let { seekPos ->
                     try {
-                        mp.seekTo(seekPos.toInt().coerceAtLeast(0))
+                        val safeSeek = if (duration > 0L) {
+                            seekPos.coerceIn(0L, duration)
+                        } else {
+                            seekPos.coerceAtLeast(0L)
+                        }
+                        mp.seekTo(safeSeek.toInt())
                     } catch (_: IllegalStateException) {
                     }
                     pendingSeekMs = null
@@ -139,7 +156,12 @@ class MusicPlayerEngine(
                 } else {
                     false
                 }
-                onPrepared(duration, mp.currentPosition.toLong().coerceAtLeast(0L), started)
+                val safeCurrentPos = try {
+                    mp.currentPosition.toLong().coerceAtLeast(0L)
+                } catch (_: IllegalStateException) {
+                    0L
+                }
+                onPrepared(duration, safeCurrentPos, started)
             }
             setOnCompletionListener { mp ->
                 if (mediaPlayer === mp && isPrepared && !completionFiredForCurrent) {
@@ -149,6 +171,7 @@ class MusicPlayerEngine(
             }
             setOnErrorListener { mp, what, extra ->
                 if (mediaPlayer === mp) {
+                    cancelPendingFocus()
                     releasePlayerOnly()
                     onPlaybackError("Não foi possível reproduzir \"${track.title}\" (cód. $what/$extra)")
                 }
@@ -157,8 +180,13 @@ class MusicPlayerEngine(
         }
 
         try {
-            if (track.rawResId != null) {
-                context.resources.openRawResourceFd(track.rawResId).use { afd ->
+            val resolvedRawResId = if (track.rawResId != null) {
+                AudioFileScanner.resolveBundledRawResId(track.id) ?: track.rawResId
+            } else {
+                null
+            }
+            if (resolvedRawResId != null) {
+                context.resources.openRawResourceFd(resolvedRawResId).use { afd ->
                     player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                 }
             } else {
@@ -167,6 +195,7 @@ class MusicPlayerEngine(
             mediaPlayer = player
             player.prepareAsync()
         } catch (e: Exception) {
+            cancelPendingFocus()
             player.release()
             mediaPlayer = null
             isPrepared = false
@@ -174,11 +203,11 @@ class MusicPlayerEngine(
         }
     }
 
-    fun resume(): Boolean {
-        val player = mediaPlayer ?: return false
+    fun resume(): ResumeResult {
+        val player = mediaPlayer ?: return ResumeResult.NOT_LOADED
         if (!isPrepared) {
             playWhenPrepared = true
-            return true
+            return ResumeResult.STARTED
         }
         return when (requestAudioFocusResult()) {
             AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> {
@@ -187,16 +216,16 @@ class MusicPlayerEngine(
                 try {
                     player.setVolume(1.0f, 1.0f)
                     player.start()
-                    true
+                    ResumeResult.STARTED
                 } catch (_: IllegalStateException) {
-                    false
+                    ResumeResult.FAILED
                 }
             }
             AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> {
                 playbackDelayedByFocus = true
-                false
+                ResumeResult.DELAYED
             }
-            else -> false
+            else -> ResumeResult.FAILED
         }
     }
 

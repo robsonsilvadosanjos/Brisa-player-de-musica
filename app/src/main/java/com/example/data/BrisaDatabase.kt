@@ -103,6 +103,9 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE lastPlayedAt > 0 ORDER BY lastPlayedAt DESC LIMIT 20")
     fun observeRecentTracks(): Flow<List<TrackEntity>>
 
+    @Query("SELECT * FROM tracks ORDER BY CASE WHEN lastPlayedAt > 0 THEN 0 ELSE 1 END, lastPlayedAt DESC, title ASC")
+    suspend fun getAllTracksOnce(): List<TrackEntity>
+
     @Query("SELECT COUNT(*) FROM tracks")
     suspend fun countTracks(): Int
 
@@ -129,6 +132,9 @@ interface TrackDao {
 interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY name ASC")
     fun observePlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT * FROM playlists ORDER BY name ASC")
+    suspend fun getAllPlaylistsOnce(): List<PlaylistEntity>
 
     @Query("SELECT COUNT(*) FROM playlists")
     suspend fun countPlaylists(): Int

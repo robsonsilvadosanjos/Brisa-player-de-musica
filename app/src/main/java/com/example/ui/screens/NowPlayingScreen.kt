@@ -42,6 +42,12 @@ import com.example.ui.components.BrisaTrackRowCard
 import com.example.ui.theme.LocalBrisaColors
 import com.example.viewmodel.BrisaPlayerUiState
 
+private val NOW_PLAYING_SLEEP_OPTIONS = listOf(
+    null to "Desligado",
+    15 to "15m",
+    30 to "30m"
+)
+
 @Composable
 fun NowPlayingScreen(
     uiState: BrisaPlayerUiState,
@@ -78,8 +84,9 @@ fun NowPlayingScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(50),
                     color = brisa.frostedFill,
-                    border = BorderStroke(1.dp, brisa.frostedBorder),
-                    shadowElevation = 2.dp
+                    border = BorderStroke(1.2.dp, brisa.frostedBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Row(
                         modifier = Modifier
@@ -146,7 +153,9 @@ fun NowPlayingScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
                     color = brisa.frostedFill,
-                    border = BorderStroke(1.dp, brisa.frostedBorder)
+                    border = BorderStroke(1.2.dp, brisa.frostedBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Row(
                         modifier = Modifier
@@ -175,7 +184,7 @@ fun NowPlayingScreen(
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(null to "Desligado", 15 to "15m", 30 to "30m").forEach { (mins, label) ->
+                            NOW_PLAYING_SLEEP_OPTIONS.forEach { (mins, label) ->
                                 val selected = mins == uiState.sleepTimerSelectedMinutes
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
@@ -184,6 +193,8 @@ fun NowPlayingScreen(
                                         1.dp,
                                         if (selected) brisa.greenPanelBorder else brisa.frostedBorder
                                     ),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = 0.dp,
                                     onClick = { onSetSleepTimer(mins) },
                                     modifier = Modifier.height(48.dp)
                                 ) {
@@ -194,7 +205,9 @@ fun NowPlayingScreen(
                                         Text(
                                             text = label,
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = if (selected) brisa.greenAccent else brisa.inkSecondary
+                                            color = if (selected) brisa.greenAccent else brisa.inkSecondary,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }

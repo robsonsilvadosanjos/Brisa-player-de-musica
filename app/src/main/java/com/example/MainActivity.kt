@@ -191,7 +191,9 @@ private fun BrisaPlayerAppRoot(viewModel: MusicPlayerViewModel) {
                         PlayerDestination.DASHBOARD -> {
                             DashboardScreen(
                                 uiState = uiState,
-                                onPickAudioFiles = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+                                onPickAudioFiles = {
+                                    audioPickerLauncher.launch(arrayOf("audio/*", "application/ogg"))
+                                },
                                 onPickMusicFolder = { folderPickerLauncher.launch(null) },
                                 onOpenNowPlaying = { viewModel.navigateTo(PlayerDestination.NOW_PLAYING) },
                                 onOpenPlaylists = { viewModel.navigateTo(PlayerDestination.PLAYLISTS) },
@@ -276,7 +278,8 @@ private fun BrisaPlayerAppRoot(viewModel: MusicPlayerViewModel) {
                     }
                 }
 
-                if (showMiniPlayer && uiState.currentTrack != null) {
+                val activeMiniTrack = uiState.currentTrack
+                if (showMiniPlayer && activeMiniTrack != null) {
                     val dur = uiState.durationMs.coerceAtLeast(1L)
                     val progress = uiState.positionMs.toFloat() / dur.toFloat()
                     Box(
@@ -285,7 +288,7 @@ private fun BrisaPlayerAppRoot(viewModel: MusicPlayerViewModel) {
                             .padding(horizontal = 18.dp, vertical = 10.dp)
                     ) {
                         BrisaMiniPlayerBar(
-                            track = uiState.currentTrack!!,
+                            track = activeMiniTrack,
                             albumArt = uiState.currentAlbumArt,
                             isPlaying = uiState.isPlaying,
                             progressFraction = progress,

@@ -43,13 +43,17 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.EqualizerPreset
 import com.example.model.EqualizerState
 import com.example.ui.theme.LocalBrisaColors
+import java.util.Locale
 import kotlin.math.roundToInt
+
+private val PT_BR_LOCALE: Locale = Locale.forLanguageTag("pt-BR")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -88,8 +92,9 @@ fun EqualizerScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(50),
                     color = brisa.frostedFill,
-                    border = BorderStroke(1.dp, brisa.frostedBorder),
-                    shadowElevation = 2.dp
+                    border = BorderStroke(1.2.dp, brisa.frostedBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Row(
                         modifier = Modifier
@@ -185,7 +190,9 @@ fun EqualizerScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(26.dp),
                     color = brisa.greenPanelFill,
-                    border = BorderStroke(1.2.dp, brisa.greenPanelBorder)
+                    border = BorderStroke(1.2.dp, brisa.greenPanelBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -266,7 +273,9 @@ fun EqualizerScreen(
                                     text = label,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = brisa.inkPrimary,
-                                    modifier = Modifier.width(56.dp)
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.width(62.dp)
                                 )
                                 Slider(
                                     value = db,
@@ -282,10 +291,13 @@ fun EqualizerScreen(
                                 )
                                 val displayDb = if (kotlin.math.abs(db) < 0.05f) 0f else db
                                 Text(
-                                    text = "%+.1f dB".format(displayDb),
+                                    text = String.format(PT_BR_LOCALE, "%+.1f dB", displayDb),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = brisa.greenAccent,
-                                    modifier = Modifier.width(62.dp)
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.width(64.dp)
                                 )
                             }
                         }
@@ -299,7 +311,9 @@ fun EqualizerScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(26.dp),
                     color = brisa.orangePanelFill,
-                    border = BorderStroke(1.2.dp, brisa.orangePanelBorder)
+                    border = BorderStroke(1.2.dp, brisa.orangePanelBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(

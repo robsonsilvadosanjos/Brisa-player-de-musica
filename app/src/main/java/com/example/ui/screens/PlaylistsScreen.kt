@@ -50,11 +50,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.MusicTrack
 import com.example.model.Playlist
 import com.example.ui.components.BrisaTrackRowCard
@@ -135,8 +137,9 @@ fun PlaylistsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(50),
                     color = brisa.frostedFill,
-                    border = BorderStroke(1.dp, brisa.frostedBorder),
-                    shadowElevation = 2.dp
+                    border = BorderStroke(1.2.dp, brisa.frostedBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Row(
                         modifier = Modifier
@@ -156,7 +159,7 @@ fun PlaylistsScreen(
                         }
 
                         Text(
-                            text = "Playlists e biblioteca",
+                            text = stringResource(R.string.action_playlists),
                             style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp),
                             color = brisa.inkPrimary,
                             modifier = Modifier.weight(1f)
@@ -193,13 +196,13 @@ fun PlaylistsScreen(
                 val border = if (playlist.isOrange) brisa.orangePanelBorder else brisa.greenPanelBorder
 
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .clickable { editingPlaylistId = playlist.id },
+                    onClick = { editingPlaylistId = playlist.id },
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     color = fill,
-                    border = BorderStroke(1.2.dp, border)
+                    border = BorderStroke(1.2.dp, border),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Row(
                         modifier = Modifier
@@ -307,6 +310,8 @@ fun PlaylistsScreen(
                                     1.dp,
                                     if (selected) brisa.greenPanelBorder else brisa.frostedBorder
                                 ),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
                                 onClick = { sortOrder = order },
                                 modifier = Modifier
                                     .weight(1f)
@@ -332,10 +337,16 @@ fun PlaylistsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
                         color = brisa.frostedFill,
-                        border = BorderStroke(1.dp, brisa.frostedBorder)
+                        border = BorderStroke(1.dp, brisa.frostedBorder),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp
                     ) {
                         Text(
-                            text = "Nenhuma música encontrada para \"${searchQuery.trim()}\".",
+                            text = if (searchQuery.isBlank()) {
+                                "Nenhuma música na biblioteca ainda."
+                            } else {
+                                "Nenhuma música encontrada para \"${searchQuery.trim()}\"."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = brisa.inkSecondary,
                             modifier = Modifier.padding(18.dp)
@@ -467,7 +478,7 @@ fun PlaylistsScreen(
                         IconButton(onClick = { playlistToRename = editingPlaylist }) {
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
-                                contentDescription = "Renomear playlist",
+                                contentDescription = "Editar playlist",
                                 tint = brisa.greenAccent
                             )
                         }
@@ -479,6 +490,9 @@ fun PlaylistsScreen(
                     color = brisa.inkSecondary
                 )
                 Spacer(modifier = Modifier.height(12.dp))
+                val editingTrackIds = remember(editingPlaylist.trackIds) {
+                    editingPlaylist.trackIds.toSet()
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -489,7 +503,7 @@ fun PlaylistsScreen(
                         items = uiState.libraryTracks,
                         key = { "sheet_${it.id}" }
                     ) { track ->
-                        val included = track.id in editingPlaylist.trackIds
+                        val included = track.id in editingTrackIds
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

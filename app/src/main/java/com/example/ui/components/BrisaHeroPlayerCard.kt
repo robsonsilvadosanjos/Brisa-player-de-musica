@@ -99,6 +99,7 @@ fun BrisaHeroPlayerCard(
     val isOrange = track?.accentStyle == TrackAccentStyle.ORANGE
     val primaryAccent = if (isOrange) brisa.orangeAccent else brisa.greenAccent
     val panelFill = if (isOrange) brisa.orangePanelFill else brisa.greenPanelFill
+    val panelInner = if (isOrange) brisa.orangePanelInner else brisa.greenPanelInner
     val panelBorder = if (isOrange) brisa.orangePanelBorder else brisa.greenPanelBorder
 
     val safeDuration = durationMs.coerceAtLeast(1L)
@@ -117,31 +118,13 @@ fun BrisaHeroPlayerCard(
         Color.White
     }
 
-    val vinylAngle: Float
-    val wavePhase: Float
-    if (isPlaying) {
-        val infiniteTransition = rememberInfiniteTransition(label = "heroVinyl")
-        vinylAngle = infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 14000, easing = LinearEasing),
-                repeatMode = AnimRepeatMode.Restart
-            ),
-            label = "vinylAngle"
-        ).value
-        wavePhase = infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = (Math.PI * 2).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1800, easing = LinearEasing),
-                repeatMode = AnimRepeatMode.Restart
-            ),
-            label = "wavePhase"
-        ).value
-    } else {
-        vinylAngle = 0f
-        wavePhase = 0f
+    val discRadialBrush = remember(primaryAccent) {
+        Brush.radialGradient(
+            colors = listOf(
+                primaryAccent.copy(alpha = 0.20f),
+                Color.Transparent
+            )
+        )
     }
 
     Surface(
@@ -149,7 +132,8 @@ fun BrisaHeroPlayerCard(
         shape = RoundedCornerShape(28.dp),
         color = panelFill,
         border = BorderStroke(1.3.dp, panelBorder),
-        shadowElevation = 2.dp
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
@@ -160,14 +144,8 @@ fun BrisaHeroPlayerCard(
             val discModifier = Modifier
                 .size(204.dp)
                 .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            primaryAccent.copy(alpha = 0.22f),
-                            brisa.frostedFill.copy(alpha = 0.85f)
-                        )
-                    )
-                )
+                .background(panelInner)
+                .background(discRadialBrush)
                 .border(2.dp, panelBorder, CircleShape)
                 .let { base ->
                     if (onDiscClick != null) base.clickable(onClick = onDiscClick) else base
@@ -180,39 +158,19 @@ fun BrisaHeroPlayerCard(
                 if (albumArt != null) {
                     Image(
                         bitmap = albumArt.asImageBitmap(),
-                        contentDescription = track?.title ?: "Capa",
+                        contentDescription = track?.title?.let { "Capa de $it" } ?: "Capa da música",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(CircleShape)
                     )
                 } else {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        rotate(if (isPlaying) vinylAngle else 0f) {
-                            val center = Offset(size.width / 2f, size.height / 2f)
-                            listOf(0.42f, 0.34f, 0.26f, 0.18f).forEachIndexed { idx, r ->
-                                drawCircle(
-                                    color = if (idx % 2 == 0) {
-                                        brisa.greenAccent.copy(alpha = 0.22f)
-                                    } else {
-                                        brisa.orangeAccent.copy(alpha = 0.20f)
-                                    },
-                                    radius = size.minDimension * r,
-                                    center = center,
-                                    style = Stroke(width = 2.2.dp.toPx())
-                                )
-                            }
-                            drawArc(
-                                color = Color.White.copy(alpha = 0.45f),
-                                startAngle = -55f,
-                                sweepAngle = 45f,
-                                useCenter = false,
-                                topLeft = Offset(size.width * 0.14f, size.height * 0.14f),
-                                size = Size(size.width * 0.72f, size.height * 0.72f),
-                                style = Stroke(width = 4.dp.toPx())
-                            )
-                        }
-                    }
+                    HeroVinylDiscCanvas(
+                        isPlaying = isPlaying,
+                        greenAccent = brisa.greenAccent,
+                        orangeAccent = brisa.orangeAccent,
+                        modifier = Modifier.fillMaxSize()
+                    )
                     Surface(
                         shape = CircleShape,
                         color = primaryAccent,
@@ -232,38 +190,16 @@ fun BrisaHeroPlayerCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Live animated spectrum waveform
-            Canvas(
+            // Live animated spectrum waveform (reads phase strictly inside draw scope)
+            HeroSpectrumWaveformCanvas(
+                isPlaying = isPlaying,
+                displayFraction = displayFraction,
+                primaryAccent = primaryAccent,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(34.dp)
                     .padding(horizontal = 12.dp)
-            ) {
-                val barCount = 28
-                val spacing = size.width / barCount
-                val barWidth = spacing * 0.48f
-                for (i in 0 until barCount) {
-                    val norm = i.toFloat() / barCount
-                    val amplitude = if (isPlaying) {
-                        0.28f + 0.68f * abs(sin(wavePhase + i * 0.55f))
-                    } else {
-                        0.22f + 0.25f * abs(sin(i * 0.6f))
-                    }
-                    val barH = size.height * amplitude
-                    val top = (size.height - barH) / 2f
-                    val barColor = if (norm <= displayFraction) {
-                        primaryAccent
-                    } else {
-                        primaryAccent.copy(alpha = 0.26f)
-                    }
-                    drawRoundRect(
-                        color = barColor,
-                        topLeft = Offset(i * spacing + (spacing - barWidth) / 2f, top),
-                        size = Size(barWidth, barH),
-                        cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
-                    )
-                }
-            }
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -309,7 +245,11 @@ fun BrisaHeroPlayerCard(
                             } else {
                                 Icons.Rounded.FavoriteBorder
                             },
-                            contentDescription = "Favoritar",
+                            contentDescription = if (track.isFavorite) {
+                                "Remover dos favoritos"
+                            } else {
+                                "Adicionar aos favoritos"
+                            },
                             tint = if (track.isFavorite) brisa.orangeAccent else brisa.inkSecondary,
                             modifier = Modifier.size(26.dp)
                         )
@@ -394,14 +334,14 @@ fun BrisaHeroPlayerCard(
                 }
 
                 Surface(
+                    onClick = onTogglePlayPause,
                     shape = CircleShape,
                     color = primaryAccent,
-                    shadowElevation = 4.dp,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 3.dp,
                     modifier = Modifier
                         .size(66.dp)
                         .testTag("play_pause_button")
-                        .clip(CircleShape)
-                        .clickable(onClick = onTogglePlayPause)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -439,7 +379,11 @@ fun BrisaHeroPlayerCard(
                         } else {
                             Icons.Rounded.Repeat
                         },
-                        contentDescription = "Repetir",
+                        contentDescription = when (repeatMode) {
+                            RepeatMode.ALL -> "Repetir tudo"
+                            RepeatMode.ONE -> "Repetir faixa"
+                            RepeatMode.OFF -> "Repetição desativada"
+                        },
                         tint = if (repeatMode != RepeatMode.OFF) {
                             primaryAccent
                         } else {
@@ -448,6 +392,106 @@ fun BrisaHeroPlayerCard(
                     )
                 }
             }
+        }
+    }
+}
+
+private val VINYL_RING_RATIOS = floatArrayOf(0.42f, 0.34f, 0.26f, 0.18f)
+
+@Composable
+private fun HeroVinylDiscCanvas(
+    isPlaying: Boolean,
+    greenAccent: Color,
+    orangeAccent: Color,
+    modifier: Modifier = Modifier
+) {
+    val angleState = if (isPlaying) {
+        val infiniteTransition = rememberInfiniteTransition(label = "heroVinyl")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 14000, easing = LinearEasing),
+                repeatMode = AnimRepeatMode.Restart
+            ),
+            label = "vinylAngle"
+        )
+    } else {
+        null
+    }
+
+    Canvas(modifier = modifier) {
+        val angle = angleState?.value ?: 0f
+        rotate(angle) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val greenRing = greenAccent.copy(alpha = 0.22f)
+            val orangeRing = orangeAccent.copy(alpha = 0.20f)
+            val ringStroke = Stroke(width = 2.2.dp.toPx())
+            VINYL_RING_RATIOS.forEachIndexed { idx, r ->
+                drawCircle(
+                    color = if (idx % 2 == 0) greenRing else orangeRing,
+                    radius = size.minDimension * r,
+                    center = center,
+                    style = ringStroke
+                )
+            }
+            drawArc(
+                color = Color.White.copy(alpha = 0.45f),
+                startAngle = -55f,
+                sweepAngle = 45f,
+                useCenter = false,
+                topLeft = Offset(size.width * 0.14f, size.height * 0.14f),
+                size = Size(size.width * 0.72f, size.height * 0.72f),
+                style = Stroke(width = 4.dp.toPx())
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroSpectrumWaveformCanvas(
+    isPlaying: Boolean,
+    displayFraction: Float,
+    primaryAccent: Color,
+    modifier: Modifier = Modifier
+) {
+    val phaseState = if (isPlaying) {
+        val infiniteTransition = rememberInfiniteTransition(label = "heroWave")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (Math.PI * 2).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = LinearEasing),
+                repeatMode = AnimRepeatMode.Restart
+            ),
+            label = "wavePhase"
+        )
+    } else {
+        null
+    }
+
+    Canvas(modifier = modifier) {
+        val wavePhase = phaseState?.value ?: 0f
+        val barCount = 28
+        val spacing = size.width / barCount
+        val barWidth = spacing * 0.48f
+        val inactiveColor = primaryAccent.copy(alpha = 0.26f)
+        val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
+        for (i in 0 until barCount) {
+            val norm = i.toFloat() / barCount
+            val amplitude = if (isPlaying) {
+                0.28f + 0.68f * abs(sin(wavePhase + i * 0.55f))
+            } else {
+                0.22f + 0.25f * abs(sin(i * 0.6f))
+            }
+            val barH = size.height * amplitude
+            val top = (size.height - barH) / 2f
+            drawRoundRect(
+                color = if (norm <= displayFraction) primaryAccent else inactiveColor,
+                topLeft = Offset(i * spacing + (spacing - barWidth) / 2f, top),
+                size = Size(barWidth, barH),
+                cornerRadius = radius
+            )
         }
     }
 }

@@ -66,6 +66,8 @@ class BrisaPlaybackService : Service() {
     private var mediaSession: MediaSession? = null
     private var isInForeground: Boolean = false
     private var noisyReceiverRegistered: Boolean = false
+    private var lastSourceArt: Bitmap? = null
+    private var lastScaledArt: Bitmap? = null
 
     private val becomingNoisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -163,6 +165,8 @@ class BrisaPlaybackService : Service() {
         mediaSession?.isActive = false
         mediaSession?.release()
         mediaSession = null
+        lastSourceArt = null
+        lastScaledArt = null
     }
 
     private fun updateNotificationAndState() {
@@ -203,16 +207,25 @@ class BrisaPlaybackService : Service() {
     }
 
     private fun scaleDownForNotification(bitmap: Bitmap, maxDim: Int = 256): Bitmap {
-        val largest = maxOf(bitmap.width, bitmap.height)
-        if (largest <= maxDim || largest <= 0) return bitmap
-        val ratio = maxDim.toFloat() / largest.toFloat()
-        val w = (bitmap.width * ratio).toInt().coerceAtLeast(1)
-        val h = (bitmap.height * ratio).toInt().coerceAtLeast(1)
-        return try {
-            Bitmap.createScaledBitmap(bitmap, w, h, true)
-        } catch (_: Exception) {
-            bitmap
+        if (lastSourceArt === bitmap) {
+            lastScaledArt?.let { return it }
         }
+        val largest = maxOf(bitmap.width, bitmap.height)
+        val result = if (largest <= maxDim || largest <= 0) {
+            bitmap
+        } else {
+            val ratio = maxDim.toFloat() / largest.toFloat()
+            val w = (bitmap.width * ratio).toInt().coerceAtLeast(1)
+            val h = (bitmap.height * ratio).toInt().coerceAtLeast(1)
+            try {
+                Bitmap.createScaledBitmap(bitmap, w, h, true)
+            } catch (_: Exception) {
+                bitmap
+            }
+        }
+        lastSourceArt = bitmap
+        lastScaledArt = result
+        return result
     }
 
     private fun stopPlaybackNotification() {
