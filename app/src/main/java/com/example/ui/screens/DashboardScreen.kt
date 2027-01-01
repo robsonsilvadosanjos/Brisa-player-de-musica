@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.MusicTrack
+import com.example.model.Playlist
 import com.example.ui.components.BrisaHeroPlayerCard
 import com.example.ui.components.BrisaOperationPanel
 import com.example.ui.components.BrisaTopHeaderPill
@@ -38,6 +39,7 @@ fun DashboardScreen(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onToggleFavorite: (MusicTrack) -> Unit,
+    onPlayPlaylist: (Playlist) -> Unit,
     bottomContentPadding: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier
 ) {
@@ -109,18 +111,36 @@ fun DashboardScreen(
                 )
             }
 
-            // Panel 3 (Green): Escolher pasta de músicas
+            // Panel 2 (Orange): Escolher pasta de músicas
             item {
                 BrisaOperationPanel(
                     label = stringResource(R.string.action_open_folder),
                     glyphType = PanelGlyphType.MUSIC_FOLDER,
-                    isOrange = false,
+                    isOrange = true,
                     onClick = onPickMusicFolder,
                     modifier = Modifier.testTag("panel_pick_folder")
                 )
             }
 
-            // Panel 4 (Orange): Minhas playlists e fila
+            // Panel 3 (Green): Favoritas da Brisa
+            item {
+                val favPlaylist = uiState.playlists.firstOrNull { it.id == "pl_favoritas" }
+                BrisaOperationPanel(
+                    label = stringResource(R.string.action_favorites),
+                    glyphType = PanelGlyphType.FAVORITES,
+                    isOrange = false,
+                    onClick = {
+                        if (favPlaylist != null) {
+                            onPlayPlaylist(favPlaylist)
+                        } else {
+                            onOpenPlaylists()
+                        }
+                    },
+                    modifier = Modifier.testTag("panel_favorites")
+                )
+            }
+
+            // Panel 4 (Orange): Playlists e Biblioteca
             item {
                 BrisaOperationPanel(
                     label = stringResource(R.string.action_playlists),

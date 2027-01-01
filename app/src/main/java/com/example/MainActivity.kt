@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.AppThemeMode
+import com.example.model.Playlist
 import com.example.ui.components.BrisaMiniPlayerBar
 import com.example.ui.components.BrisaPastelBackground
 import com.example.ui.screens.DashboardScreen
@@ -202,6 +203,7 @@ private fun BrisaPlayerAppRoot(viewModel: MusicPlayerViewModel) {
                                 onToggleShuffle = { viewModel.toggleShuffle() },
                                 onCycleRepeat = { viewModel.cycleRepeatMode() },
                                 onToggleFavorite = { track -> viewModel.toggleFavorite(track) },
+                                onPlayPlaylist = { playlist -> viewModel.playPlaylist(playlist) },
                                 bottomContentPadding = miniPlayerReserve
                             )
                         }

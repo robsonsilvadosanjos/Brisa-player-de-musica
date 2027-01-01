@@ -633,7 +633,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 } else {
                     favPlaylist.trackIds.filterNot { it == track.id }
                 }
-                playlistDao.upsert(PlaylistEntity.fromDomain(favPlaylist.copy(trackIds = updatedIds)))
+                playlistDao.upsert(PlaylistEntity.fromDomain(favPlaylist.copy(trackIds = updatedIds, isOrange = true)))
             }
         }
         if (_playbackState.value.currentTrack?.id == track.id) {

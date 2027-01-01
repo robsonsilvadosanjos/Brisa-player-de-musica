@@ -242,6 +242,7 @@ enum class PanelGlyphType {
     AUDIO_FILES,
     MUSIC_FOLDER,
     NOW_PLAYING,
+    FAVORITES,
     PLAYLISTS,
     EQUALIZER,
     SETTINGS
@@ -442,8 +443,23 @@ private fun PanelDuotoneGlyph(
                 )
             }
 
+            PanelGlyphType.FAVORITES -> {
+                // Heart glyph matching duotone style
+                val heartPath = Path().apply {
+                    moveTo(w * 0.50f, h * 0.78f)
+                    cubicTo(w * 0.50f, h * 0.78f, w * 0.20f, h * 0.54f, w * 0.20f, h * 0.36f)
+                    cubicTo(w * 0.20f, h * 0.23f, w * 0.32f, h * 0.16f, w * 0.44f, h * 0.23f)
+                    lineTo(w * 0.50f, h * 0.30f)
+                    lineTo(w * 0.56f, h * 0.23f)
+                    cubicTo(w * 0.68f, h * 0.16f, w * 0.80f, h * 0.23f, w * 0.80f, h * 0.36f)
+                    cubicTo(w * 0.80f, h * 0.54f, w * 0.50f, h * 0.78f, w * 0.50f, h * 0.78f)
+                    close()
+                }
+                drawPath(path = heartPath, color = color.copy(alpha = 0.15f))
+                drawPath(path = heartPath, color = color, style = stroke)
+            }
+
             PanelGlyphType.PLAYLISTS -> {
-                // Stacked queue cards with music lines
                 drawRoundRect(
                     color = color.copy(alpha = 0.08f),
                     topLeft = Offset(w * 0.22f, h * 0.16f),
