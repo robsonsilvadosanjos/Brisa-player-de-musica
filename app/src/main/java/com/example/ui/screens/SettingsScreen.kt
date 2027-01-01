@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,11 +15,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -31,7 +35,6 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +45,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,15 +61,38 @@ import com.example.model.AppThemeMode
 import com.example.model.RepeatMode
 import com.example.ui.components.BrisaOperationPanel
 import com.example.ui.components.PanelGlyphType
+import com.example.ui.theme.AmberOrange
+import com.example.ui.theme.AmberOrangeSurface
+import com.example.ui.theme.AuroraLavender
+import com.example.ui.theme.AuroraMint
+import com.example.ui.theme.AuroraPeach
+import com.example.ui.theme.AuroraSky
+import com.example.ui.theme.AuroraTaupe
+import com.example.ui.theme.CrystalAqua
+import com.example.ui.theme.CrystalLilac
+import com.example.ui.theme.CrystalOpal
+import com.example.ui.theme.CrystalPearl
+import com.example.ui.theme.CrystalSeafoam
+import com.example.ui.theme.DeepBlueAqua
+import com.example.ui.theme.DeepBlueIce
+import com.example.ui.theme.DeepBlueMist
+import com.example.ui.theme.DeepBluePowder
+import com.example.ui.theme.DeepBlueSlate
+import com.example.ui.theme.LeafGreen
+import com.example.ui.theme.LeafGreenSurface
 import com.example.ui.theme.LocalBrisaColors
+import com.example.ui.theme.SageGlowTopLeft
+import com.example.ui.theme.SolarApricot
+import com.example.ui.theme.SolarButter
+import com.example.ui.theme.SolarCream
+import com.example.ui.theme.SolarGold
+import com.example.ui.theme.SolarSunlight
+import com.example.ui.theme.WinterLavenderBlue
+import com.example.ui.theme.WinterPeriwinkle
+import com.example.ui.theme.WinterSilver
+import com.example.ui.theme.WinterSnow
+import com.example.ui.theme.WinterSteel
 import com.example.viewmodel.BrisaPlayerUiState
-
-private val SLEEP_TIMER_OPTIONS = listOf(
-    null to "Desligado",
-    15 to "15 min",
-    30 to "30 min",
-    60 to "60 min"
-)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -72,7 +100,6 @@ fun SettingsScreen(
     uiState: BrisaPlayerUiState,
     onBack: () -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
-    onSetSleepTimer: (Int?) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenEqualizer: () -> Unit,
@@ -197,31 +224,60 @@ fun SettingsScreen(
                                 onClick = { onSelectThemeMode(mode) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp)
+                                    .heightIn(min = 50.dp)
                                     .testTag("theme_option_${mode.name}")
                             ) {
                                 Row(
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 14.dp),
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = if (selected) {
-                                            Icons.Rounded.CheckCircle
-                                        } else {
-                                            Icons.Rounded.RadioButtonUnchecked
-                                        },
-                                        contentDescription = null,
-                                        tint = if (selected) brisa.greenAccent else brisa.inkSecondary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Text(
-                                        text = mode.label,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = if (selected) brisa.greenAccent else brisa.inkPrimary
-                                    )
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = if (selected) {
+                                                Icons.Rounded.CheckCircle
+                                            } else {
+                                                Icons.Rounded.RadioButtonUnchecked
+                                            },
+                                            contentDescription = null,
+                                            tint = if (selected) brisa.greenAccent else brisa.inkSecondary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Text(
+                                            text = mode.label,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = if (selected) brisa.greenAccent else brisa.inkPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    val swatches = palettePreviewSwatches(mode)
+                                    if (swatches.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            swatches.forEach { swatch ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(14.dp)
+                                                        .clip(CircleShape)
+                                                        .background(swatch)
+                                                        .border(
+                                                            0.7.dp,
+                                                            brisa.inkSecondary.copy(alpha = 0.30f),
+                                                            CircleShape
+                                                        )
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -298,257 +354,60 @@ fun SettingsScreen(
                             RepeatMode.ONE -> "Repetir faixa"
                             RepeatMode.OFF -> "Desativado"
                         }
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = brisa.orangePanelInner,
-                            border = BorderStroke(1.dp, brisa.orangePanelBorder),
-                            tonalElevation = 0.dp,
-                            shadowElevation = 0.dp,
-                            onClick = onCycleRepeat,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Repeat,
-                                        contentDescription = null,
-                                        tint = brisa.orangeAccent,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = "Repetição",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = brisa.inkPrimary
-                                    )
-                                }
-                                Text(
-                                    text = repeatLabel,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = brisa.orangeAccent
-                                )
-                            }
-                        }
+                        SettingsActionRow(
+                            title = "Repetição",
+                            valueText = repeatLabel,
+                            icon = Icons.Rounded.Repeat,
+                            accentColor = brisa.orangeAccent,
+                            backgroundColor = brisa.orangePanelInner,
+                            borderColor = brisa.orangePanelBorder,
+                            onClick = onCycleRepeat
+                        )
 
                         // Equalizer Quick Access Row
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = brisa.orangePanelInner,
-                            border = BorderStroke(1.dp, brisa.orangePanelBorder),
-                            tonalElevation = 0.dp,
-                            shadowElevation = 0.dp,
-                            onClick = onOpenEqualizer,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Equalizador de 5 bandas",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = brisa.inkPrimary
-                                )
-                                Text(
-                                    text = if (uiState.equalizer.enabled) uiState.equalizer.presetName else "Desativado",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = brisa.orangeAccent
-                                )
-                            }
-                        }
+                        SettingsActionRow(
+                            title = "Equalizador de 5 bandas",
+                            valueText = if (uiState.equalizer.enabled) uiState.equalizer.presetName else "Desativado",
+                            icon = null,
+                            accentColor = brisa.orangeAccent,
+                            backgroundColor = brisa.orangePanelInner,
+                            borderColor = brisa.orangePanelBorder,
+                            onClick = onOpenEqualizer
+                        )
 
                         // Playback Notifications Permission Row
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (notificationsEnabled) brisa.greenPanelInner else brisa.orangePanelInner,
-                            border = BorderStroke(
-                                1.dp,
-                                if (notificationsEnabled) brisa.greenPanelBorder else brisa.orangePanelBorder
-                            ),
-                            tonalElevation = 0.dp,
-                            shadowElevation = 0.dp,
-                            onClick = onRequestNotifications,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("settings_notifications_button")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = if (notificationsEnabled) {
-                                            Icons.Rounded.NotificationsActive
-                                        } else {
-                                            Icons.Rounded.NotificationsOff
-                                        },
-                                        contentDescription = null,
-                                        tint = if (notificationsEnabled) brisa.greenAccent else brisa.orangeAccent,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = stringResource(R.string.settings_notifications_title),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = brisa.inkPrimary
-                                    )
+                        SettingsActionRow(
+                            title = stringResource(R.string.settings_notifications_title),
+                            valueText = stringResource(
+                                if (notificationsEnabled) {
+                                    R.string.settings_notifications_enabled
+                                } else {
+                                    R.string.settings_notifications_disabled
                                 }
-                                Text(
-                                    text = stringResource(
-                                        if (notificationsEnabled) {
-                                            R.string.settings_notifications_enabled
-                                        } else {
-                                            R.string.settings_notifications_disabled
-                                        }
-                                    ),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (notificationsEnabled) brisa.greenAccent else brisa.orangeAccent
-                                )
-                            }
-                        }
+                            ),
+                            icon = if (notificationsEnabled) {
+                                Icons.Rounded.NotificationsActive
+                            } else {
+                                Icons.Rounded.NotificationsOff
+                            },
+                            accentColor = if (notificationsEnabled) brisa.greenAccent else brisa.orangeAccent,
+                            backgroundColor = if (notificationsEnabled) brisa.greenPanelInner else brisa.orangePanelInner,
+                            borderColor = if (notificationsEnabled) brisa.greenPanelBorder else brisa.orangePanelBorder,
+                            onClick = onRequestNotifications,
+                            modifier = Modifier.testTag("settings_notifications_button")
+                        )
 
                         // Background Battery Settings Shortcut Row
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = brisa.orangePanelInner,
-                            border = BorderStroke(1.dp, brisa.orangePanelBorder),
-                            tonalElevation = 0.dp,
-                            shadowElevation = 0.dp,
+                        SettingsActionRow(
+                            title = stringResource(R.string.settings_battery_title),
+                            valueText = stringResource(R.string.settings_battery_action),
+                            icon = Icons.Rounded.BatterySaver,
+                            accentColor = brisa.orangeAccent,
+                            backgroundColor = brisa.orangePanelInner,
+                            borderColor = brisa.orangePanelBorder,
                             onClick = onOpenBatterySettings,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("settings_battery_button")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.BatterySaver,
-                                        contentDescription = null,
-                                        tint = brisa.orangeAccent,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = stringResource(R.string.settings_battery_title),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = brisa.inkPrimary
-                                    )
-                                }
-                                Text(
-                                    text = stringResource(R.string.settings_battery_action),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = brisa.orangeAccent
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Sleep Timer Card (Frosted Neutral)
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = brisa.frostedFill,
-                    border = BorderStroke(1.2.dp, brisa.frostedBorder),
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Timer,
-                                    contentDescription = null,
-                                    tint = brisa.greenAccent
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "Temporizador para desligar",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = brisa.inkPrimary
-                                )
-                            }
-                            if (uiState.sleepTimerRemainingSec != null) {
-                                val mins = uiState.sleepTimerRemainingSec / 60
-                                val secs = uiState.sleepTimerRemainingSec % 60
-                                Text(
-                                    text = "%d:%02d".format(mins, secs),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = brisa.greenAccent
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            SLEEP_TIMER_OPTIONS.forEach { (mins, label) ->
-                                val selected = mins == uiState.sleepTimerSelectedMinutes
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (selected) brisa.greenPanelFill else Color.Transparent,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (selected) brisa.greenPanelBorder else brisa.frostedBorder
-                                    ),
-                                    tonalElevation = 0.dp,
-                                    shadowElevation = 0.dp,
-                                    onClick = { onSetSleepTimer(mins) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 4.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
-                                            color = if (selected) brisa.greenAccent else brisa.inkSecondary,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                            modifier = Modifier.testTag("settings_battery_button")
+                        )
                     }
                 }
             }
@@ -619,4 +478,75 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun SettingsActionRow(
+    title: String,
+    valueText: String,
+    icon: ImageVector?,
+    accentColor: Color,
+    backgroundColor: Color,
+    borderColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val brisa = LocalBrisaColors.current
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = backgroundColor,
+        border = BorderStroke(1.dp, borderColor),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = brisa.inkPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.labelLarge,
+                color = accentColor,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+private fun palettePreviewSwatches(mode: AppThemeMode): List<Color> = when (mode) {
+    AppThemeMode.PASTEL_LIGHT -> listOf(SageGlowTopLeft, LeafGreenSurface, LeafGreen, AmberOrangeSurface, AmberOrange)
+    AppThemeMode.AURORA_PASTEL -> listOf(AuroraPeach, AuroraTaupe, AuroraLavender, AuroraMint, AuroraSky)
+    AppThemeMode.AZUL_PROFUNDO_PASTEL -> listOf(DeepBlueAqua, DeepBluePowder, DeepBlueSlate, DeepBlueIce, DeepBlueMist)
+    AppThemeMode.INVERNO_PASTEL -> listOf(WinterPeriwinkle, WinterSteel, WinterLavenderBlue, WinterSilver, WinterSnow)
+    AppThemeMode.CRISTAL_PASTEL -> listOf(CrystalSeafoam, CrystalAqua, CrystalOpal, CrystalPearl, CrystalLilac)
+    AppThemeMode.OCRE_SOLAR_PASTEL -> listOf(SolarButter, SolarApricot, SolarGold, SolarCream, SolarSunlight)
 }

@@ -28,12 +28,12 @@ O **Brisa Música** oferece uma experiência leve, moderna e sem anúncios para 
 - **Abertura sem permissões invasivas**: seleção de arquivos individuais e pastas inteiras via *Storage Access Framework* (SAF), com leitura automática de metadados (título, artista, álbum, duração e capa).
 - **Equalizador de 5 bandas + reforço de graves**: acessível dentro de **Configurações**, com curva de resposta em tempo real e perfis prontos (*Natural*, *Graves*, *Acústico*, *Voz clara* e *Lounge*).
 - **Playlists e biblioteca persistentes**: banco de dados local com **Room** para faixas, histórico e playlists personalizadas, além de sincronização automática da playlist *Favoritas da Brisa*.
-- **Personalização e conforto**: três modos de tema (*Claro pastel*, *Noturno sálvia* e *Seguir sistema*) salvos com **DataStore**, além de temporizador para desligar (15, 30 ou 60 min).
+- **Personalização e conforto**: seis paletas pastéis (*Claro Pastel*, *Aurora Pastel*, *Azul Profundo Pastel*, *Inverno Pastel*, *Cristal Pastel* e *Ocre Solar Pastel*) salvas com **DataStore**, além de temporizador para desligar (15, 30, 60 ou 90 min).
 - **Biblioteca demonstrativa integrada**: 4 faixas em áudio WAV prontas para tocar assim que o app é instalado.
 
 ### Formatos de áudio suportados
 
-`MP3` · `FLAC` · `WAV` · `M4A` · `AAC` · `OGG` · `OPUS` · `WMA` · `AIFF` · `AMR` · `ALAC` · `3GP`
+`MP3` · `FLAC` · `WAV` · `M4A` · `AAC` · `OGG` · `OPUS` · `WMA` · `AIFF` · `AMR` · `ALAC` · `3GP` · `WEBM` · `MKA` · `MIDI`
 
 ---
 

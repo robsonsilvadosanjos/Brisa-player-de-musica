@@ -16,7 +16,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +46,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.model.AppThemeMode
 import com.example.model.Playlist
 import com.example.ui.components.BrisaMiniPlayerBar
 import com.example.ui.components.BrisaPastelBackground
@@ -68,19 +66,13 @@ class MainActivity : ComponentActivity() {
             val viewModel: MusicPlayerViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-            val useDarkTheme = when (uiState.themeMode) {
-                AppThemeMode.PASTEL_LIGHT -> false
-                AppThemeMode.NIGHT_MOSS -> true
-                AppThemeMode.SYSTEM -> isSystemInDarkTheme()
-            }
-
             SideEffect {
                 val controller = WindowCompat.getInsetsController(window, window.decorView)
-                controller.isAppearanceLightStatusBars = !useDarkTheme
-                controller.isAppearanceLightNavigationBars = !useDarkTheme
+                controller.isAppearanceLightStatusBars = true
+                controller.isAppearanceLightNavigationBars = true
             }
 
-            BrisaMusicaTheme(darkTheme = useDarkTheme) {
+            BrisaMusicaTheme(themeMode = uiState.themeMode) {
                 BrisaPlayerAppRoot(viewModel = viewModel)
             }
         }
@@ -192,7 +184,14 @@ private fun BrisaPlayerAppRoot(viewModel: MusicPlayerViewModel) {
                             DashboardScreen(
                                 uiState = uiState,
                                 onPickAudioFiles = {
-                                    audioPickerLauncher.launch(arrayOf("audio/*", "application/ogg"))
+                                    audioPickerLauncher.launch(
+                                        arrayOf(
+                                            "audio/*",
+                                            "application/ogg",
+                                            "application/midi",
+                                            "application/x-midi"
+                                        )
+                                    )
                                 },
                                 onPickMusicFolder = { folderPickerLauncher.launch(null) },
                                 onOpenNowPlaying = { viewModel.navigateTo(PlayerDestination.NOW_PLAYING) },
@@ -265,7 +264,6 @@ private fun BrisaPlayerAppRoot(viewModel: MusicPlayerViewModel) {
                                 uiState = uiState,
                                 onBack = { viewModel.navigateBack() },
                                 onSelectThemeMode = { mode -> viewModel.setThemeMode(mode) },
-                                onSetSleepTimer = { mins -> viewModel.setSleepTimer(mins) },
                                 onToggleShuffle = { viewModel.toggleShuffle() },
                                 onCycleRepeat = { viewModel.cycleRepeatMode() },
                                 onOpenEqualizer = { viewModel.navigateTo(PlayerDestination.EQUALIZER) },

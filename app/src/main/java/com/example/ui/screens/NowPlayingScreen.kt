@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,9 +44,10 @@ import com.example.ui.theme.LocalBrisaColors
 import com.example.viewmodel.BrisaPlayerUiState
 
 private val NOW_PLAYING_SLEEP_OPTIONS = listOf(
-    null to "Desligado",
     15 to "15m",
-    30 to "30m"
+    30 to "30m",
+    60 to "60m",
+    90 to "90m"
 )
 
 @Composable
@@ -147,43 +149,87 @@ fun NowPlayingScreen(
                 )
             }
 
-            // Sleep timer frosted pill bar
+            // Sleep timer card (header + Desligado on top, 15m/30m/60m/90m spaced evenly below)
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = brisa.frostedFill,
                     border = BorderStroke(1.2.dp, brisa.frostedBorder),
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Timer,
-                                contentDescription = null,
-                                tint = brisa.greenAccent,
-                                modifier = Modifier.size(20.dp)
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Timer,
+                                    contentDescription = null,
+                                    tint = brisa.greenAccent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = uiState.sleepTimerRemainingSec?.let { sec ->
+                                        val m = sec / 60
+                                        val s = sec % 60
+                                        "Desligar em %d:%02d".format(m, s)
+                                    } ?: "Temporizador",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = brisa.inkPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = uiState.sleepTimerRemainingSec?.let { sec ->
-                                    val m = sec / 60
-                                    val s = sec % 60
-                                    "Desligar em %d:%02d".format(m, s)
-                                } ?: "Temporizador",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = brisa.inkPrimary
-                            )
+
+                            val offSelected = uiState.sleepTimerSelectedMinutes == null
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (offSelected) brisa.greenPanelFill else Color.Transparent,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (offSelected) brisa.greenPanelBorder else brisa.frostedBorder
+                                ),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
+                                onClick = { onSetSleepTimer(null) },
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("sleep_timer_off")
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Desligado",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (offSelected) brisa.greenAccent else brisa.inkSecondary,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             NOW_PLAYING_SLEEP_OPTIONS.forEach { (mins, label) ->
                                 val selected = mins == uiState.sleepTimerSelectedMinutes
                                 Surface(
@@ -196,12 +242,12 @@ fun NowPlayingScreen(
                                     tonalElevation = 0.dp,
                                     shadowElevation = 0.dp,
                                     onClick = { onSetSleepTimer(mins) },
-                                    modifier = Modifier.height(48.dp)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("sleep_timer_${mins}m")
                                 ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 12.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
+                                    Box(contentAlignment = Alignment.Center) {
                                         Text(
                                             text = label,
                                             style = MaterialTheme.typography.labelLarge,

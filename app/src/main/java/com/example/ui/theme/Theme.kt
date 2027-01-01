@@ -1,6 +1,5 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -12,6 +11,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.model.AppThemeMode
 
 @Immutable
 data class BrisaExtendedColors(
@@ -74,26 +74,133 @@ private val DarkExtendedColors = BrisaExtendedColors(
     inkSecondary = DarkInkSecondary
 )
 
+private val AuroraExtendedColors = BrisaExtendedColors(
+    isDark = false,
+    bgTopLeft = AuroraMint,
+    bgCenter = AuroraBgCenter,
+    bgRight = AuroraPeach,
+    bgBottom = AuroraSky,
+    greenAccent = AuroraMintAccent,
+    greenPanelFill = AuroraMint,
+    greenPanelInner = AuroraMintInner,
+    greenPanelBorder = AuroraMintBorder,
+    orangeAccent = AuroraPeachAccent,
+    orangePanelFill = AuroraPeach,
+    orangePanelInner = AuroraPeachInner,
+    orangePanelBorder = AuroraPeachBorder,
+    frostedFill = AuroraFrostedFill,
+    frostedBorder = AuroraFrostedBorder,
+    inkPrimary = AuroraInkPrimary,
+    inkSecondary = AuroraInkSecondary
+)
+
+private val DeepBlueExtendedColors = BrisaExtendedColors(
+    isDark = false,
+    bgTopLeft = DeepBluePowder,
+    bgCenter = DeepBlueMist,
+    bgRight = DeepBlueSlate,
+    bgBottom = DeepBlueAqua,
+    greenAccent = DeepBlueAquaAccent,
+    greenPanelFill = DeepBlueAqua,
+    greenPanelInner = DeepBlueAquaInner,
+    greenPanelBorder = DeepBlueAquaBorder,
+    orangeAccent = DeepBlueSlateAccent,
+    orangePanelFill = DeepBluePowder,
+    orangePanelInner = DeepBlueSlateInner,
+    orangePanelBorder = DeepBlueSlateBorder,
+    frostedFill = DeepBlueIce,
+    frostedBorder = DeepBlueSlate,
+    inkPrimary = DeepBlueInkPrimary,
+    inkSecondary = DeepBlueInkSecondary
+)
+
+private val WinterExtendedColors = BrisaExtendedColors(
+    isDark = false,
+    bgTopLeft = WinterSteel,
+    bgCenter = WinterSnow,
+    bgRight = WinterLavenderBlue,
+    bgBottom = WinterPeriwinkle,
+    greenAccent = WinterAccentPrimary,
+    greenPanelFill = WinterPeriwinkle,
+    greenPanelInner = WinterInnerPrimary,
+    greenPanelBorder = WinterBorderPrimary,
+    orangeAccent = WinterAccentSecondary,
+    orangePanelFill = WinterSteel,
+    orangePanelInner = WinterInnerSecondary,
+    orangePanelBorder = WinterBorderSecondary,
+    frostedFill = WinterFrostedFill,
+    frostedBorder = WinterFrostedBorder,
+    inkPrimary = WinterInkPrimary,
+    inkSecondary = WinterInkSecondary
+)
+
+private val CrystalExtendedColors = BrisaExtendedColors(
+    isDark = false,
+    bgTopLeft = CrystalAqua,
+    bgCenter = CrystalPearl,
+    bgRight = CrystalLilac,
+    bgBottom = CrystalOpal,
+    greenAccent = CrystalAquaAccent,
+    greenPanelFill = CrystalSeafoam,
+    greenPanelInner = CrystalAquaInner,
+    greenPanelBorder = CrystalAquaBorder,
+    orangeAccent = CrystalLilacAccent,
+    orangePanelFill = CrystalLilac,
+    orangePanelInner = CrystalLilacInner,
+    orangePanelBorder = CrystalLilacBorder,
+    frostedFill = CrystalOpal,
+    frostedBorder = CrystalFrostedBorder,
+    inkPrimary = CrystalInkPrimary,
+    inkSecondary = CrystalInkSecondary
+)
+
+private val SolarExtendedColors = BrisaExtendedColors(
+    isDark = false,
+    bgTopLeft = SolarButter,
+    bgCenter = SolarSunlight,
+    bgRight = SolarApricot,
+    bgBottom = SolarCream,
+    greenAccent = SolarOchreAccent,
+    greenPanelFill = SolarCream,
+    greenPanelInner = SolarOchreInner,
+    greenPanelBorder = SolarOchreBorder,
+    orangeAccent = SolarApricotAccent,
+    orangePanelFill = SolarApricotSurface,
+    orangePanelInner = SolarApricotInner,
+    orangePanelBorder = SolarApricotBorder,
+    frostedFill = SolarFrostedFill,
+    frostedBorder = SolarFrostedBorder,
+    inkPrimary = SolarInkPrimary,
+    inkSecondary = SolarInkSecondary
+)
+
 val LocalBrisaColors = staticCompositionLocalOf { LightExtendedColors }
 
-private val LightColorScheme = lightColorScheme(
-    primary = LeafGreen,
+private fun buildLightColorScheme(ext: BrisaExtendedColors) = lightColorScheme(
+    primary = ext.greenAccent,
     onPrimary = Color.White,
-    primaryContainer = LeafGreenSurface,
-    onPrimaryContainer = LeafGreenDark,
-    secondary = AmberOrange,
+    primaryContainer = ext.greenPanelFill,
+    onPrimaryContainer = ext.inkPrimary,
+    secondary = ext.orangeAccent,
     onSecondary = Color.White,
-    secondaryContainer = AmberOrangeSurface,
-    onSecondaryContainer = AmberOrangeDark,
-    tertiary = LeafGreenLight,
-    background = CreamCenter,
-    onBackground = InkCharcoal,
-    surface = FrostedGlassFill,
-    onSurface = InkCharcoal,
-    surfaceVariant = LeafGreenSurface,
-    onSurfaceVariant = InkSecondary,
-    outline = FrostedGlassBorder
+    secondaryContainer = ext.orangePanelFill,
+    onSecondaryContainer = ext.inkPrimary,
+    tertiary = ext.greenPanelBorder,
+    background = ext.bgCenter,
+    onBackground = ext.inkPrimary,
+    surface = ext.frostedFill,
+    onSurface = ext.inkPrimary,
+    surfaceVariant = ext.greenPanelFill,
+    onSurfaceVariant = ext.inkSecondary,
+    outline = ext.frostedBorder
 )
+
+private val LightColorScheme = buildLightColorScheme(LightExtendedColors)
+private val AuroraColorScheme = buildLightColorScheme(AuroraExtendedColors)
+private val DeepBlueColorScheme = buildLightColorScheme(DeepBlueExtendedColors)
+private val WinterColorScheme = buildLightColorScheme(WinterExtendedColors)
+private val CrystalColorScheme = buildLightColorScheme(CrystalExtendedColors)
+private val SolarColorScheme = buildLightColorScheme(SolarExtendedColors)
 
 private val DarkColorScheme = darkColorScheme(
     primary = LeafGreenLight,
@@ -110,7 +217,7 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = DarkInkPrimary,
     surfaceVariant = DarkGreenSurface,
     onSurfaceVariant = DarkInkSecondary,
-    outline = Color(0xFF3D4738)
+    outline = DarkFrostedBorder
 )
 
 val BrisaShapes = Shapes(
@@ -122,11 +229,25 @@ val BrisaShapes = Shapes(
 
 @Composable
 fun BrisaMusicaTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    themeMode: AppThemeMode = AppThemeMode.PASTEL_LIGHT,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
+    val extendedColors = when (themeMode) {
+        AppThemeMode.PASTEL_LIGHT -> LightExtendedColors
+        AppThemeMode.AURORA_PASTEL -> AuroraExtendedColors
+        AppThemeMode.AZUL_PROFUNDO_PASTEL -> DeepBlueExtendedColors
+        AppThemeMode.INVERNO_PASTEL -> WinterExtendedColors
+        AppThemeMode.CRISTAL_PASTEL -> CrystalExtendedColors
+        AppThemeMode.OCRE_SOLAR_PASTEL -> SolarExtendedColors
+    }
+    val colorScheme = when (themeMode) {
+        AppThemeMode.PASTEL_LIGHT -> LightColorScheme
+        AppThemeMode.AURORA_PASTEL -> AuroraColorScheme
+        AppThemeMode.AZUL_PROFUNDO_PASTEL -> DeepBlueColorScheme
+        AppThemeMode.INVERNO_PASTEL -> WinterColorScheme
+        AppThemeMode.CRISTAL_PASTEL -> CrystalColorScheme
+        AppThemeMode.OCRE_SOLAR_PASTEL -> SolarColorScheme
+    }
 
     CompositionLocalProvider(LocalBrisaColors provides extendedColors) {
         MaterialTheme(

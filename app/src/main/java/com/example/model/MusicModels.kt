@@ -12,9 +12,12 @@ enum class RepeatMode {
 }
 
 enum class AppThemeMode(val label: String) {
-    PASTEL_LIGHT("Claro pastel"),
-    NIGHT_MOSS("Noturno sálvia"),
-    SYSTEM("Seguir sistema")
+    PASTEL_LIGHT("Claro Pastel"),
+    AURORA_PASTEL("Aurora Pastel"),
+    AZUL_PROFUNDO_PASTEL("Azul Profundo Pastel"),
+    INVERNO_PASTEL("Inverno Pastel"),
+    CRISTAL_PASTEL("Cristal Pastel"),
+    OCRE_SOLAR_PASTEL("Ocre Solar Pastel")
 }
 
 data class MusicTrack(

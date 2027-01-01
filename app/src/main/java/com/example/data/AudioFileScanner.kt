@@ -23,12 +23,14 @@ object AudioFileScanner {
 
     val SUPPORTED_FORMATS = listOf(
         "MP3", "FLAC", "WAV", "M4A", "AAC", "OGG",
-        "OPUS", "WMA", "AIFF", "AMR", "ALAC", "3GP"
+        "OPUS", "WMA", "AIFF", "AMR", "ALAC", "3GP",
+        "WEBM", "MKA", "MIDI"
     )
 
     private val AUDIO_EXTENSIONS = setOf(
         "mp3", "flac", "wav", "m4a", "aac", "ogg",
-        "opus", "wma", "aiff", "aif", "amr", "alac", "3gp"
+        "opus", "wma", "aiff", "aif", "amr", "alac", "3gp",
+        "webm", "mka", "mid", "midi"
     )
 
     fun getBundledTracks(context: Context): List<MusicTrack> {
@@ -207,7 +209,11 @@ object AudioFileScanner {
     }
 
     private fun isAudioFile(name: String, mime: String): Boolean {
-        if (mime.startsWith("audio/")) return true
+        if (mime.startsWith("audio/") || mime == "application/ogg" ||
+            mime == "application/midi" || mime == "application/x-midi"
+        ) {
+            return true
+        }
         val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
         return ext in AUDIO_EXTENSIONS
     }
