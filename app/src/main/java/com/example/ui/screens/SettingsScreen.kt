@@ -358,9 +358,9 @@ fun SettingsScreen(
                             title = "Repetição",
                             valueText = repeatLabel,
                             icon = Icons.Rounded.Repeat,
-                            accentColor = brisa.orangeAccent,
-                            backgroundColor = brisa.orangePanelInner,
-                            borderColor = brisa.orangePanelBorder,
+                            accentColor = brisa.greenAccent,
+                            backgroundColor = brisa.greenPanelInner,
+                            borderColor = brisa.greenPanelBorder,
                             onClick = onCycleRepeat
                         )
 
@@ -390,9 +390,9 @@ fun SettingsScreen(
                             } else {
                                 Icons.Rounded.NotificationsOff
                             },
-                            accentColor = if (notificationsEnabled) brisa.greenAccent else brisa.orangeAccent,
-                            backgroundColor = if (notificationsEnabled) brisa.greenPanelInner else brisa.orangePanelInner,
-                            borderColor = if (notificationsEnabled) brisa.greenPanelBorder else brisa.orangePanelBorder,
+                            accentColor = brisa.greenAccent,
+                            backgroundColor = brisa.greenPanelInner,
+                            borderColor = brisa.greenPanelBorder,
                             onClick = onRequestNotifications,
                             modifier = Modifier.testTag("settings_notifications_button")
                         )

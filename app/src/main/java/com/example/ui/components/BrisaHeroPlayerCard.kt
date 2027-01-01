@@ -93,10 +93,11 @@ fun BrisaHeroPlayerCard(
     onCycleRepeat: () -> Unit,
     onToggleFavorite: (MusicTrack) -> Unit,
     onDiscClick: (() -> Unit)? = null,
+    overrideIsOrange: Boolean? = null,
     modifier: Modifier = Modifier
 ) {
     val brisa = LocalBrisaColors.current
-    val isOrange = track?.accentStyle == TrackAccentStyle.ORANGE
+    val isOrange = overrideIsOrange ?: (track?.accentStyle == TrackAccentStyle.ORANGE)
     val primaryAccent = if (isOrange) brisa.orangeAccent else brisa.greenAccent
     val panelFill = if (isOrange) brisa.orangePanelFill else brisa.greenPanelFill
     val panelInner = if (isOrange) brisa.orangePanelInner else brisa.greenPanelInner

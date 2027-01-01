@@ -106,7 +106,7 @@ object AudioFileScanner {
             name = "Favoritas da Brisa",
             description = "Suas faixas marcadas com coração",
             trackIds = listOf("bundled_brisa_no_jardim", "bundled_tarde_pessego"),
-            isOrange = true
+            isOrange = false
         ),
         Playlist(
             id = "pl_relax",

@@ -86,6 +86,7 @@ fun DashboardScreen(
                     onCycleRepeat = onCycleRepeat,
                     onToggleFavorite = onToggleFavorite,
                     onDiscClick = onOpenNowPlaying,
+                    overrideIsOrange = true,
                     modifier = Modifier.testTag("dashboard_hero_player")
                 )
             }

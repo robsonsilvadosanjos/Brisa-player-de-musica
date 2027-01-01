@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -145,7 +145,8 @@ fun NowPlayingScreen(
                     onSeekTo = onSeekTo,
                     onToggleShuffle = onToggleShuffle,
                     onCycleRepeat = onCycleRepeat,
-                    onToggleFavorite = onToggleFavorite
+                    onToggleFavorite = onToggleFavorite,
+                    overrideIsOrange = true
                 )
             }
 
@@ -154,8 +155,8 @@ fun NowPlayingScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
-                    color = brisa.frostedFill,
-                    border = BorderStroke(1.2.dp, brisa.frostedBorder),
+                    color = brisa.greenPanelFill,
+                    border = BorderStroke(1.2.dp, brisa.greenPanelBorder),
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                 ) {
@@ -199,10 +200,10 @@ fun NowPlayingScreen(
                             val offSelected = uiState.sleepTimerSelectedMinutes == null
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (offSelected) brisa.greenPanelFill else Color.Transparent,
+                                color = if (offSelected) brisa.greenPanelInner else Color.Transparent,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (offSelected) brisa.greenPanelBorder else brisa.frostedBorder
+                                    if (offSelected) brisa.greenAccent else brisa.greenPanelBorder
                                 ),
                                 tonalElevation = 0.dp,
                                 shadowElevation = 0.dp,
@@ -234,10 +235,10 @@ fun NowPlayingScreen(
                                 val selected = mins == uiState.sleepTimerSelectedMinutes
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) brisa.greenPanelFill else Color.Transparent,
+                                    color = if (selected) brisa.greenPanelInner else Color.Transparent,
                                     border = BorderStroke(
                                         1.dp,
-                                        if (selected) brisa.greenPanelBorder else brisa.frostedBorder
+                                        if (selected) brisa.greenAccent else brisa.greenPanelBorder
                                     ),
                                     tonalElevation = 0.dp,
                                     shadowElevation = 0.dp,
@@ -273,15 +274,16 @@ fun NowPlayingScreen(
                 )
             }
 
-            items(
+            itemsIndexed(
                 items = uiState.queue,
-                key = { "queue_${it.id}" }
-            ) { item ->
+                key = { _, it -> "queue_${it.id}" }
+            ) { index, item ->
                 BrisaTrackRowCard(
                     track = item,
                     isActive = item.id == uiState.currentTrack?.id,
                     isPlaying = uiState.isPlaying,
-                    onPlayClick = { onPlayTrack(item) }
+                    onPlayClick = { onPlayTrack(item) },
+                    overrideIsOrange = index % 2 == 0
                 )
             }
 

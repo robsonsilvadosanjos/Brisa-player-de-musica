@@ -625,16 +625,18 @@ fun BrisaTrackRowCard(
     isPlaying: Boolean,
     onPlayClick: () -> Unit,
     onRemoveClick: (() -> Unit)? = null,
+    overrideIsOrange: Boolean? = null,
     modifier: Modifier = Modifier
 ) {
     val brisa = LocalBrisaColors.current
-    val isOrange = track.accentStyle == TrackAccentStyle.ORANGE
+    val isOrange = overrideIsOrange ?: (track.accentStyle == TrackAccentStyle.ORANGE)
     val badgeAccent = if (isOrange) brisa.orangeAccent else brisa.greenAccent
     val badgeBorder = if (isOrange) brisa.orangePanelBorder else brisa.greenPanelBorder
-    val badgeBg = if (isOrange) brisa.orangePanelFill else brisa.greenPanelFill
+    val badgeBg = if (isOrange) brisa.orangePanelInner else brisa.greenPanelInner
+    val cardBg = if (isOrange) brisa.orangePanelFill else brisa.greenPanelFill
 
     val cardBorderColor by animateColorAsState(
-        targetValue = if (isActive) badgeAccent else brisa.frostedBorder,
+        targetValue = if (isActive) badgeAccent else badgeBorder,
         label = "trackBorder"
     )
 
@@ -642,8 +644,8 @@ fun BrisaTrackRowCard(
         onClick = onPlayClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        color = brisa.frostedFill,
-        border = BorderStroke(if (isActive) 1.4.dp else 1.dp, cardBorderColor),
+        color = cardBg,
+        border = BorderStroke(if (isActive) 1.6.dp else 1.1.dp, cardBorderColor),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {

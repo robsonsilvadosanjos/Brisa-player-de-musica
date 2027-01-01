@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -187,13 +188,14 @@ fun PlaylistsScreen(
                 )
             }
 
-            items(
+            itemsIndexed(
                 items = uiState.playlists,
-                key = { it.id }
-            ) { playlist ->
-                val accent = if (playlist.isOrange) brisa.orangeAccent else brisa.greenAccent
-                val fill = if (playlist.isOrange) brisa.orangePanelFill else brisa.greenPanelFill
-                val border = if (playlist.isOrange) brisa.orangePanelBorder else brisa.greenPanelBorder
+                key = { _, it -> it.id }
+            ) { index, playlist ->
+                val isOrange = index % 2 == 1
+                val accent = if (isOrange) brisa.orangeAccent else brisa.greenAccent
+                val fill = if (isOrange) brisa.orangePanelFill else brisa.greenPanelFill
+                val border = if (isOrange) brisa.orangePanelBorder else brisa.greenPanelBorder
 
                 Surface(
                     onClick = { editingPlaylistId = playlist.id },
@@ -354,10 +356,10 @@ fun PlaylistsScreen(
                     }
                 }
             } else {
-                items(
+                itemsIndexed(
                     items = filteredTracks,
-                    key = { "lib_${it.id}" }
-                ) { track ->
+                    key = { _, it -> "lib_${it.id}" }
+                ) { index, track ->
                     BrisaTrackRowCard(
                         track = track,
                         isActive = track.id == uiState.currentTrack?.id,
@@ -367,7 +369,8 @@ fun PlaylistsScreen(
                             { trackToRemove = track }
                         } else {
                             null
-                        }
+                        },
+                        overrideIsOrange = index % 2 == 1
                     )
                 }
             }
