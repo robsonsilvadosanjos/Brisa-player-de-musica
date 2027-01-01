@@ -174,6 +174,106 @@ private val SolarExtendedColors = BrisaExtendedColors(
     inkSecondary = SolarInkSecondary
 )
 
+private val OceanCrystalExtendedColors = BrisaExtendedColors(
+    isDark = false,
+    bgTopLeft = OceanCrystalCyan,
+    bgCenter = OceanCrystalMist,
+    bgRight = OceanCrystalDeep,
+    bgBottom = OceanCrystalIce,
+    greenAccent = OceanCrystalAccentPrimary,
+    greenPanelFill = OceanCrystalIce,
+    greenPanelInner = OceanCrystalInnerPrimary,
+    greenPanelBorder = OceanCrystalBorderPrimary,
+    orangeAccent = OceanCrystalAccentSecondary,
+    orangePanelFill = OceanCrystalMid,
+    orangePanelInner = OceanCrystalInnerSecondary,
+    orangePanelBorder = OceanCrystalBorderSecondary,
+    frostedFill = OceanCrystalFrostedFill,
+    frostedBorder = OceanCrystalFrostedBorder,
+    inkPrimary = OceanCrystalInkPrimary,
+    inkSecondary = OceanCrystalInkSecondary
+)
+
+private val SandExtendedColors = BrisaExtendedColors(
+    isDark = false,
+    bgTopLeft = SandWarm,
+    bgCenter = SandIvory,
+    bgRight = SandStone,
+    bgBottom = SandLinen,
+    greenAccent = SandAccentPrimary,
+    greenPanelFill = SandBlush,
+    greenPanelInner = SandInnerPrimary,
+    greenPanelBorder = SandBorderPrimary,
+    orangeAccent = SandAccentSecondary,
+    orangePanelFill = SandWarm,
+    orangePanelInner = SandInnerSecondary,
+    orangePanelBorder = SandBorderSecondary,
+    frostedFill = SandFrostedFill,
+    frostedBorder = SandFrostedBorder,
+    inkPrimary = SandInkPrimary,
+    inkSecondary = SandInkSecondary
+)
+
+private val LavenderExtendedColors = BrisaExtendedColors(
+    isDark = false,
+    bgTopLeft = LavenderSoft,
+    bgCenter = LavenderCloud,
+    bgRight = LavenderThistle,
+    bgBottom = LavenderIris,
+    greenAccent = LavenderAccentPrimary,
+    greenPanelFill = LavenderSoft,
+    greenPanelInner = LavenderInnerPrimary,
+    greenPanelBorder = LavenderBorderPrimary,
+    orangeAccent = LavenderAccentSecondary,
+    orangePanelFill = LavenderThistle,
+    orangePanelInner = LavenderInnerSecondary,
+    orangePanelBorder = LavenderBorderSecondary,
+    frostedFill = LavenderFrostedFill,
+    frostedBorder = LavenderFrostedBorder,
+    inkPrimary = LavenderInkPrimary,
+    inkSecondary = LavenderInkSecondary
+)
+
+private val FreshMintExtendedColors = BrisaExtendedColors(
+    isDark = false,
+    bgTopLeft = FreshMintLeaf,
+    bgCenter = FreshMintWhite,
+    bgRight = FreshMintIce,
+    bgBottom = FreshMintTeal,
+    greenAccent = FreshMintAccentPrimary,
+    greenPanelFill = FreshMintLeaf,
+    greenPanelInner = FreshMintInnerPrimary,
+    greenPanelBorder = FreshMintBorderPrimary,
+    orangeAccent = FreshMintAccentSecondary,
+    orangePanelFill = FreshMintIce,
+    orangePanelInner = FreshMintInnerSecondary,
+    orangePanelBorder = FreshMintBorderSecondary,
+    frostedFill = FreshMintDew,
+    frostedBorder = FreshMintFrostedBorder,
+    inkPrimary = FreshMintInkPrimary,
+    inkSecondary = FreshMintInkSecondary
+)
+
+private val EmeraldExtendedColors = BrisaExtendedColors(
+    isDark = false,
+    bgTopLeft = EmeraldSage,
+    bgCenter = EmeraldFrost,
+    bgRight = EmeraldDeep,
+    bgBottom = EmeraldMint,
+    greenAccent = EmeraldAccentPrimary,
+    greenPanelFill = EmeraldMint,
+    greenPanelInner = EmeraldInnerPrimary,
+    greenPanelBorder = EmeraldBorderPrimary,
+    orangeAccent = EmeraldAccentSecondary,
+    orangePanelFill = EmeraldSage,
+    orangePanelInner = EmeraldInnerSecondary,
+    orangePanelBorder = EmeraldBorderSecondary,
+    frostedFill = EmeraldFrostedFill,
+    frostedBorder = EmeraldFrostedBorder,
+    inkPrimary = EmeraldInkPrimary,
+    inkSecondary = EmeraldInkSecondary
+)
+
 val LocalBrisaColors = staticCompositionLocalOf { LightExtendedColors }
 
 private fun buildLightColorScheme(ext: BrisaExtendedColors) = lightColorScheme(
@@ -201,6 +301,11 @@ private val DeepBlueColorScheme = buildLightColorScheme(DeepBlueExtendedColors)
 private val WinterColorScheme = buildLightColorScheme(WinterExtendedColors)
 private val CrystalColorScheme = buildLightColorScheme(CrystalExtendedColors)
 private val SolarColorScheme = buildLightColorScheme(SolarExtendedColors)
+private val OceanCrystalColorScheme = buildLightColorScheme(OceanCrystalExtendedColors)
+private val SandColorScheme = buildLightColorScheme(SandExtendedColors)
+private val LavenderColorScheme = buildLightColorScheme(LavenderExtendedColors)
+private val FreshMintColorScheme = buildLightColorScheme(FreshMintExtendedColors)
+private val EmeraldColorScheme = buildLightColorScheme(EmeraldExtendedColors)
 
 private val DarkColorScheme = darkColorScheme(
     primary = LeafGreenLight,
@@ -239,6 +344,11 @@ fun BrisaMusicaTheme(
         AppThemeMode.INVERNO_PASTEL -> WinterExtendedColors
         AppThemeMode.CRISTAL_PASTEL -> CrystalExtendedColors
         AppThemeMode.OCRE_SOLAR_PASTEL -> SolarExtendedColors
+        AppThemeMode.OCEANO_CRISTAL_PASTEL -> OceanCrystalExtendedColors
+        AppThemeMode.AREIA_ORGANICA_PASTEL -> SandExtendedColors
+        AppThemeMode.LAVANDA_SUAVE_PASTEL -> LavenderExtendedColors
+        AppThemeMode.MENTA_FRESCA_PASTEL -> FreshMintExtendedColors
+        AppThemeMode.ESMERALDA_PASTEL -> EmeraldExtendedColors
     }
     val colorScheme = when (themeMode) {
         AppThemeMode.PASTEL_LIGHT -> LightColorScheme
@@ -247,6 +357,11 @@ fun BrisaMusicaTheme(
         AppThemeMode.INVERNO_PASTEL -> WinterColorScheme
         AppThemeMode.CRISTAL_PASTEL -> CrystalColorScheme
         AppThemeMode.OCRE_SOLAR_PASTEL -> SolarColorScheme
+        AppThemeMode.OCEANO_CRISTAL_PASTEL -> OceanCrystalColorScheme
+        AppThemeMode.AREIA_ORGANICA_PASTEL -> SandColorScheme
+        AppThemeMode.LAVANDA_SUAVE_PASTEL -> LavenderColorScheme
+        AppThemeMode.MENTA_FRESCA_PASTEL -> FreshMintColorScheme
+        AppThemeMode.ESMERALDA_PASTEL -> EmeraldColorScheme
     }
 
     CompositionLocalProvider(LocalBrisaColors provides extendedColors) {

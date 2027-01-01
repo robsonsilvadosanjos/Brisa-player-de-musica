@@ -87,6 +87,31 @@ import com.example.ui.theme.SolarButter
 import com.example.ui.theme.SolarCream
 import com.example.ui.theme.SolarGold
 import com.example.ui.theme.SolarSunlight
+import com.example.ui.theme.EmeraldDeep
+import com.example.ui.theme.EmeraldFrost
+import com.example.ui.theme.EmeraldMint
+import com.example.ui.theme.EmeraldSage
+import com.example.ui.theme.EmeraldSea
+import com.example.ui.theme.FreshMintDew
+import com.example.ui.theme.FreshMintIce
+import com.example.ui.theme.FreshMintLeaf
+import com.example.ui.theme.FreshMintTeal
+import com.example.ui.theme.FreshMintWhite
+import com.example.ui.theme.LavenderCloud
+import com.example.ui.theme.LavenderIris
+import com.example.ui.theme.LavenderOrchid
+import com.example.ui.theme.LavenderSoft
+import com.example.ui.theme.LavenderThistle
+import com.example.ui.theme.OceanCrystalCyan
+import com.example.ui.theme.OceanCrystalDeep
+import com.example.ui.theme.OceanCrystalIce
+import com.example.ui.theme.OceanCrystalLagoon
+import com.example.ui.theme.OceanCrystalMid
+import com.example.ui.theme.SandBlush
+import com.example.ui.theme.SandIvory
+import com.example.ui.theme.SandLinen
+import com.example.ui.theme.SandStone
+import com.example.ui.theme.SandWarm
 import com.example.ui.theme.WinterLavenderBlue
 import com.example.ui.theme.WinterPeriwinkle
 import com.example.ui.theme.WinterSilver
@@ -549,4 +574,9 @@ private fun palettePreviewSwatches(mode: AppThemeMode): List<Color> = when (mode
     AppThemeMode.INVERNO_PASTEL -> listOf(WinterPeriwinkle, WinterSteel, WinterLavenderBlue, WinterSilver, WinterSnow)
     AppThemeMode.CRISTAL_PASTEL -> listOf(CrystalSeafoam, CrystalAqua, CrystalOpal, CrystalPearl, CrystalLilac)
     AppThemeMode.OCRE_SOLAR_PASTEL -> listOf(SolarButter, SolarApricot, SolarGold, SolarCream, SolarSunlight)
+    AppThemeMode.OCEANO_CRISTAL_PASTEL -> listOf(OceanCrystalCyan, OceanCrystalLagoon, OceanCrystalDeep, OceanCrystalMid, OceanCrystalIce)
+    AppThemeMode.AREIA_ORGANICA_PASTEL -> listOf(SandStone, SandWarm, SandLinen, SandBlush, SandIvory)
+    AppThemeMode.LAVANDA_SUAVE_PASTEL -> listOf(LavenderSoft, LavenderThistle, LavenderOrchid, LavenderIris, LavenderCloud)
+    AppThemeMode.MENTA_FRESCA_PASTEL -> listOf(FreshMintIce, FreshMintLeaf, FreshMintTeal, FreshMintDew, FreshMintWhite)
+    AppThemeMode.ESMERALDA_PASTEL -> listOf(EmeraldMint, EmeraldSage, EmeraldSea, EmeraldDeep, EmeraldFrost)
 }

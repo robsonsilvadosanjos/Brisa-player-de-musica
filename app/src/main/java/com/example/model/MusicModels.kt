@@ -17,7 +17,12 @@ enum class AppThemeMode(val label: String) {
     AZUL_PROFUNDO_PASTEL("Azul Profundo Pastel"),
     INVERNO_PASTEL("Inverno Pastel"),
     CRISTAL_PASTEL("Cristal Pastel"),
-    OCRE_SOLAR_PASTEL("Ocre Solar Pastel")
+    OCRE_SOLAR_PASTEL("Ocre Solar Pastel"),
+    OCEANO_CRISTAL_PASTEL("Oceano Cristal Pastel"),
+    AREIA_ORGANICA_PASTEL("Areia Orgânica Pastel"),
+    LAVANDA_SUAVE_PASTEL("Lavanda Suave Pastel"),
+    MENTA_FRESCA_PASTEL("Menta Fresca Pastel"),
+    ESMERALDA_PASTEL("Esmeralda Pastel")
 }
 
 data class MusicTrack(

@@ -145,8 +145,7 @@ fun NowPlayingScreen(
                     onSeekTo = onSeekTo,
                     onToggleShuffle = onToggleShuffle,
                     onCycleRepeat = onCycleRepeat,
-                    onToggleFavorite = onToggleFavorite,
-                    overrideIsOrange = true
+                    onToggleFavorite = onToggleFavorite
                 )
             }
 
